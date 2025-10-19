@@ -24,13 +24,20 @@ function NotificationIcon({ type }: { type: Notification['type'] }) {
 }
 
 function NotificationText({ notification }: { notification: Notification }) {
-  const user = getUserById(notification.authorId);
+  const author = getUserById(notification.authorId);
+  const recipient = getUserById(notification.recipientId);
   
-  if (!user) return null;
+  if (!author || !recipient) return null;
 
-  const userLink = (
-    <Link href={`/profile/${user.id}`} className="font-semibold hover:underline">
-      {user.username}
+  const authorLink = (
+    <Link href={`/profile/${author.id}`} className="font-semibold hover:underline">
+      {author.username}
+    </Link>
+  );
+
+  const recipientLink = (
+    <Link href={`/profile/${recipient.id}`} className="font-semibold hover:underline">
+        {recipient.id === useAuth().user?.id ? 'your' : `${recipient.username}'s`}
     </Link>
   );
 
@@ -38,7 +45,7 @@ function NotificationText({ notification }: { notification: Notification }) {
     case 'like':
       return (
         <p>
-          {userLink} liked your{' '}
+          {authorLink} liked {recipientLink}{' '}
           <Link href={`/post/${notification.postId}`} className="font-semibold hover:underline">
             post
           </Link>
@@ -48,7 +55,7 @@ function NotificationText({ notification }: { notification: Notification }) {
     case 'comment':
       return (
         <p>
-          {userLink} commented on your{' '}
+          {authorLink} commented on {recipientLink}{' '}
           <Link href={`/post/${notification.postId}`} className="font-semibold hover:underline">
             post
           </Link>
@@ -56,7 +63,7 @@ function NotificationText({ notification }: { notification: Notification }) {
         </p>
       );
     case 'follow':
-      return <p>{userLink} started following you.</p>;
+      return <p>{authorLink} started following {recipientLink}.</p>;
     default:
       return null;
   }
@@ -69,7 +76,7 @@ export default function NotificationsPage() {
     return <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6 lg:px-8">Loading notifications...</div>;
   }
 
-  const notifications = placeholderNotifications.filter(n => n.recipientId === currentUser.id);
+  const notifications = placeholderNotifications;
 
   const getNotificationTimestamp = (timestamp: any) => {
     if (!timestamp) return 'Just now';
@@ -81,7 +88,7 @@ export default function NotificationsPage() {
     <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
       <header className="mb-8">
         <h1 className="text-4xl font-headline font-bold tracking-tight text-foreground">
-          Notifications
+          All Activity
         </h1>
       </header>
 
@@ -94,7 +101,7 @@ export default function NotificationsPage() {
                   key={notification.id}
                   className={cn(
                     'p-4 flex items-start gap-4 transition-colors',
-                    !notification.read && 'bg-muted/50'
+                    !notification.read && notification.recipientId === currentUser.id && 'bg-muted/50'
                   )}
                 >
                   <UserAvatar userId={notification.authorId} className="mt-1" />

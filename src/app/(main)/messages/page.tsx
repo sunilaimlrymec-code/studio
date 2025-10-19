@@ -34,7 +34,7 @@ const UserDisplay = ({ userId }: { userId: string }) => {
 export default function MessagesPage() {
   const { user: currentUser } = useAuth();
   
-  const [conversations, setConversations] = useState(allConversations.filter(c => c.participantIds.includes(currentUser!.id)));
+  const [conversations] = useState(allConversations);
   const [messages, setMessages] = useState<Message[]>([]);
   
   const [selectedConversation, setSelectedConversation] =
@@ -43,11 +43,16 @@ export default function MessagesPage() {
   const [newMessage, setNewMessage] = useState('');
 
   const getParticipantId = (convo: Conversation) => {
-    if (!currentUser) return null;
+    if (!currentUser) return convo.participantIds[0];
     return convo.participantIds.find(
       (id) => id !== currentUser.id
-    );
+    ) || convo.participantIds.find(id => id !== convo.participantIds[0]);
   };
+  
+  const getOtherParticipant = (convo: Conversation) => {
+     if (!currentUser) return convo.participantIds[1];
+     return convo.participantIds.find(p => p !== currentUser.id);
+  }
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +60,7 @@ export default function MessagesPage() {
 
     const newMsg: Message = {
         id: `msg-${Date.now()}`,
+        conversationId: selectedConversation.id,
         senderId: currentUser.id,
         content: newMessage,
         timestamp: new Date().toISOString(),
@@ -84,16 +90,15 @@ export default function MessagesPage() {
       <div className="flex-1 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 px-8 pb-6 overflow-hidden">
         <Card className="md:col-span-1 lg:col-span-1 h-full flex flex-col">
           <CardHeader>
-            <CardTitle>Contacts</CardTitle>
-            <CardDescription>Select a conversation to start chatting.</CardDescription>
+            <CardTitle>All Conversations</CardTitle>
+            <CardDescription>Select a conversation to view.</CardDescription>
           </CardHeader>
           <CardContent className="p-0 flex-1">
             <ScrollArea className="h-full">
               <div className="flex flex-col">
                 {conversations && conversations.map((convo) => {
-                  const participantId = getParticipantId(convo);
-                  if(!participantId) return null;
-                  const participant = getUserById(participantId);
+                  const participant1 = getUserById(convo.participantIds[0]);
+                  const participant2 = getUserById(convo.participantIds[1]);
 
                   return (
                     <button
@@ -104,11 +109,14 @@ export default function MessagesPage() {
                         selectedConversation?.id === convo.id && 'bg-muted'
                       )}
                     >
-                      <UserAvatar userId={participantId} />
+                      <div className="flex -space-x-4">
+                        <UserAvatar userId={convo.participantIds[0]} />
+                        <UserAvatar userId={convo.participantIds[1]} />
+                      </div>
                       <div className="flex-1 truncate">
-                        <UserDisplay userId={participantId} />
+                        <p className="font-semibold text-sm">{participant1?.username} & {participant2?.username}</p>
                         <p className="text-sm text-muted-foreground truncate">
-                          {participant?.bio}
+                          Conversation
                         </p>
                       </div>
                     </button>
@@ -123,12 +131,14 @@ export default function MessagesPage() {
           {selectedConversation ? (
             <>
               <CardHeader className="flex flex-row items-center gap-4 border-b">
-                <UserAvatar userId={getParticipantId(selectedConversation)!} />
+                <div className="flex -space-x-2">
+                    <UserAvatar userId={selectedConversation.participantIds[0]} />
+                    <UserAvatar userId={selectedConversation.participantIds[1]} />
+                </div>
                 <div>
                   <CardTitle>
-                    <UserDisplay userId={getParticipantId(selectedConversation)!} />
+                    <UserDisplay userId={selectedConversation.participantIds[0]} /> & <UserDisplay userId={selectedConversation.participantIds[1]} />
                   </CardTitle>
-                  <p className="text-sm text-muted-foreground">Online</p>
                 </div>
               </CardHeader>
               <CardContent className="flex-1 p-0">
@@ -183,7 +193,7 @@ export default function MessagesPage() {
           ) : (
             <div className="flex flex-1 items-center justify-center">
               <p className="text-muted-foreground">
-                Select a conversation to start chatting.
+                Select a conversation to view the chat.
               </p>
             </div>
           )}
