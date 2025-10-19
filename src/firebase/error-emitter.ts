@@ -2,63 +2,61 @@
 import { FirestorePermissionError } from '@/firebase/errors';
 
 /**
- * Defines the shape of all possible events and their corresponding payload types.
- * This centralizes event definitions for type safety across the application.
+ * Defines the structure of all application-wide events and their payloads.
+ * You can add more events as needed by extending this interface.
  */
 export interface AppEvents {
   'permission-error': FirestorePermissionError;
 }
 
-// A generic type for a callback function.
-type Callback<T> = (data: T) => void;
+// Generic callback type for handling event payloads
+type Callback<T> = (payload: T) => void;
 
 /**
- * A strongly-typed pub/sub event emitter.
- * It uses a generic type T that extends a record of event names to payload types.
+ * Creates a strongly-typed event emitter for pub/sub communication.
+ * This ensures payload types are enforced by TypeScript.
  */
 function createEventEmitter<T extends Record<string, any>>() {
-  // The events object stores arrays of callbacks, keyed by event name.
-  // The types ensure that a callback for a specific event matches its payload type.
-  const events: { [K in keyof T]?: Array<Callback<T[K]>> } = {};
+  // Stores arrays of callbacks for each event type
+  const listeners: {
+    [K in keyof T]?: Array<Callback<T[K]>>
+  } = {};
 
   return {
     /**
-     * Subscribe to an event.
-     * @param eventName The name of the event to subscribe to.
-     * @param callback The function to call when the event is emitted.
+     * Subscribes to a specific event with a callback.
+     * @param eventName The name of the event to listen for.
+     * @param callback The function to invoke when the event is emitted.
      */
     on<K extends keyof T>(eventName: K, callback: Callback<T[K]>) {
-      if (!events[eventName]) {
-        events[eventName] = [];
+      if (!listeners[eventName]) {
+        listeners[eventName] = [];
       }
-      events[eventName]?.push(callback);
+      listeners[eventName]?.push(callback);
     },
 
     /**
-     * Unsubscribe from an event.
-     * @param eventName The name of the event to unsubscribe from.
-     * @param callback The specific callback to remove.
+     * Unsubscribes a callback from a specific event.
+     * @param eventName The event to unsubscribe from.
+     * @param callback The function to remove.
      */
     off<K extends keyof T>(eventName: K, callback: Callback<T[K]>) {
-      if (!events[eventName]) {
-        return;
-      }
-      events[eventName] = events[eventName]?.filter(cb => cb !== callback);
+      if (!listeners[eventName]) return;
+      listeners[eventName] = listeners[eventName]?.filter(cb => cb !== callback);
     },
 
     /**
-     * Publish an event to all subscribers.
+     * Emits an event with its corresponding payload.
+     * Calls all subscribed callbacks for the given event.
      * @param eventName The name of the event to emit.
-     * @param data The data payload that corresponds to the event's type.
+     * @param payload The data to send to subscribers.
      */
-    emit<K extends keyof T>(eventName: K, data: T[K]) {
-      if (!events[eventName]) {
-        return;
-      }
-      events[eventName]?.forEach(callback => callback(data));
+    emit<K extends keyof T>(eventName: K, payload: T[K]) {
+      if (!listeners[eventName]) return;
+      listeners[eventName]?.forEach(cb => cb(payload));
     },
   };
 }
 
-// Create and export a singleton instance of the emitter, typed with our AppEvents interface.
+// Create and export a singleton event emitter instance, typed with AppEvents
 export const errorEmitter = createEventEmitter<AppEvents>();
