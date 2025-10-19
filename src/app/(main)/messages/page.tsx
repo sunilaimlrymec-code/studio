@@ -12,23 +12,43 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
-import { conversations, users, getUserById } from '@/lib/placeholder-data';
+import { conversations, users } from '@/lib/placeholder-data';
 import type { Conversation, Message, User } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+
+const getUserById = (id: string, firestore: any) => {
+  const userRef = useMemoFirebase(() => doc(firestore, 'users', id), [firestore, id]);
+  const { data: user } = useDoc<User>(userRef);
+  return user;
+}
+
 
 export default function MessagesPage() {
   const [selectedConversation, setSelectedConversation] =
     useState<Conversation | null>(conversations[0]);
-  const currentUser = users[0]; // Assuming the current user is the first user
+  const { user: currentUser } = useUser();
+  const firestore = useFirestore();
 
   const getParticipant = (convo: Conversation) => {
+    if (!currentUser) return null;
     const participantId = convo.participantIds.find(
-      (id) => id !== currentUser.id
+      (id) => id !== currentUser.uid
     );
-    return getUserById(participantId!);
+    if (!participantId) return null;
+    return getUserById(participantId, firestore);
   };
+  
+  const getSender = (senderId: string) => {
+    return getUserById(senderId, firestore);
+  };
+
+  if (!currentUser) {
+    return <div>Loading...</div>
+  }
 
   return (
     <div className="h-[calc(100vh-2rem)] flex flex-col">
@@ -47,8 +67,8 @@ export default function MessagesPage() {
             <ScrollArea className="h-full">
               <div className="flex flex-col">
                 {conversations.map((convo) => {
-                  const participant = getParticipant(convo);
-                  if (!participant) return null;
+                  const participantId = convo.participantIds.find(id => id !== currentUser.uid);
+                  if(!participantId) return null;
                   const lastMessage = convo.messages[convo.messages.length - 1];
 
                   return (
@@ -60,9 +80,10 @@ export default function MessagesPage() {
                         selectedConversation?.id === convo.id && 'bg-muted'
                       )}
                     >
-                      <UserAvatar userId={participant.id} />
+                      <UserAvatar userId={participantId} />
                       <div className="flex-1 truncate">
-                        <p className="font-semibold">{participant.name}</p>
+                        {/*This needs to be implemented with real data*/}
+                        <p className="font-semibold">User</p>
                         <p className="text-sm text-muted-foreground truncate">
                           {lastMessage?.content}
                         </p>
@@ -82,7 +103,7 @@ export default function MessagesPage() {
                 <UserAvatar userId={getParticipant(selectedConversation)!.id} />
                 <div>
                   <CardTitle>
-                    {getParticipant(selectedConversation)!.name}
+                    {getParticipant(selectedConversation)!.username}
                   </CardTitle>
                   <p className="text-sm text-muted-foreground">Online</p>
                 </div>
@@ -91,8 +112,8 @@ export default function MessagesPage() {
                 <ScrollArea className="h-full p-6">
                   <div className="space-y-6">
                     {selectedConversation.messages.map((message: Message) => {
-                      const sender = getUserById(message.senderId);
-                      const isCurrentUser = message.senderId === currentUser.id;
+                      const sender = getSender(message.senderId);
+                      const isCurrentUser = message.senderId === currentUser.uid;
                       if (!sender) return null;
                       return (
                         <div

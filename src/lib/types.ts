@@ -1,15 +1,9 @@
 export type User = {
   id: string;
-  name: string;
+  name?: string;
   username: string;
-  avatar: string;
-  bio: string;
-  stats: {
-    posts: number;
-    followers: number;
-    following: number;
-  };
-  posts: Post[];
+  avatar?: string;
+  bio?: string;
 };
 
 export type Post = {

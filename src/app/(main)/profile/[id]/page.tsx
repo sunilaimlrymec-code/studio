@@ -1,23 +1,31 @@
+'use client';
+
 import { PostCard } from '@/components/post-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { UserAvatar } from '@/components/user-avatar';
-import { getUserById, users } from '@/lib/placeholder-data';
 import { Mail, UserPlus } from 'lucide-react';
 import { notFound } from 'next/navigation';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import type { User } from '@/lib/types';
+import { posts } from '@/lib/placeholder-data';
 
-export async function generateStaticParams() {
-  return users.map((user) => ({
-    id: user.id,
-  }));
-}
 
 export default function ProfilePage({ params }: { params: { id: string } }) {
-  const user = getUserById(params.id);
+  const firestore = useFirestore();
+  const userRef = useMemoFirebase(() => doc(firestore, 'users', params.id), [firestore, params.id]);
+  const { data: user } = useDoc<User>(userRef);
 
   if (!user) {
-    notFound();
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <p>Loading user profile...</p>
+      </div>
+    );
   }
+
+  const userPosts = posts.filter(p => p.authorId === user.id);
 
   return (
     <div className="container mx-auto max-w-4xl py-8">
@@ -39,11 +47,14 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
             </div>
           </div>
           <div className="mt-4">
-            <h1 className="text-2xl font-bold font-headline">{user.name}</h1>
+            <h1 className="text-2xl font-bold font-headline">{user.name || user.username}</h1>
             <p className="text-sm text-muted-foreground">@{user.username}</p>
           </div>
           <p className="mt-4 text-foreground">{user.bio}</p>
-          <div className="mt-6 flex gap-6 text-sm text-muted-foreground">
+          {/* 
+            TODO: Replace with real data from firestore
+          */}
+          {/* <div className="mt-6 flex gap-6 text-sm text-muted-foreground">
             <div>
               <span className="font-bold text-foreground">{user.stats.posts}</span> Posts
             </div>
@@ -53,14 +64,14 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
             <div>
               <span className="font-bold text-foreground">{user.stats.following}</span> Following
             </div>
-          </div>
+          </div> */}
         </CardContent>
       </Card>
 
       <div className="mt-8">
         <h2 className="text-2xl font-headline font-bold mb-4">Posts</h2>
         <div className="space-y-6">
-          {user.posts.map((post) => (
+          {userPosts.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}
         </div>

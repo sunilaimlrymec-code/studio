@@ -1,6 +1,10 @@
+'use client';
+
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getUserById } from '@/lib/placeholder-data';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import type { User as UserType } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { doc } from 'firebase/firestore';
 import { User } from 'lucide-react';
 
 type UserAvatarProps = {
@@ -9,14 +13,16 @@ type UserAvatarProps = {
 };
 
 export function UserAvatar({ userId, className }: UserAvatarProps) {
-  const user = getUserById(userId);
+  const firestore = useFirestore();
+  const userRef = useMemoFirebase(() => doc(firestore, 'users', userId), [firestore, userId]);
+  const { data: user } = useDoc<UserType>(userRef);
 
   return (
     <Avatar className={cn('ring-2 ring-background', className)}>
       {user ? (
         <>
           <AvatarImage src={user.avatar} alt={user.name} />
-          <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+          <AvatarFallback>{user.username?.charAt(0).toUpperCase()}</AvatarFallback>
         </>
       ) : (
         <AvatarFallback>

@@ -6,14 +6,18 @@ import { CreatePost } from '@/components/create-post';
 import { PostCard } from '@/components/post-card';
 import { posts as initialPosts } from '@/lib/placeholder-data';
 import type { Post } from '@/lib/types';
+import { useUser } from '@/firebase';
 
 export default function HomePage() {
   const [posts, setPosts] = useState<Post[]>(initialPosts);
+  const { user } = useUser();
 
   const handleCreatePost = (content: string, image?: string) => {
+    if (!user) return;
+
     const newPost: Post = {
       id: `p${posts.length + 1}`,
-      authorId: '1', // Assuming current user is '1'
+      authorId: user.uid,
       content,
       image,
       timestamp: new Date().toISOString(),

@@ -6,15 +6,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { users } from '@/lib/placeholder-data';
 import { Image as ImageIcon, Send } from 'lucide-react';
+import { useUser } from '@/firebase';
 
 type CreatePostProps = {
   onCreatePost: (content: string) => void;
 };
 
 export function CreatePost({ onCreatePost }: CreatePostProps) {
-  const currentUser = users[0];
+  const { user } = useUser();
   const [content, setContent] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -24,11 +24,15 @@ export function CreatePost({ onCreatePost }: CreatePostProps) {
     setContent('');
   };
 
+  if (!user) {
+    return null;
+  }
+
   return (
     <Card>
       <CardContent className="p-4">
         <div className="flex items-start gap-4">
-          <UserAvatar userId={currentUser.id} />
+          <UserAvatar userId={user.uid} />
           <div className="flex-1">
             <form onSubmit={handleSubmit}>
               <Textarea

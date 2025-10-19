@@ -1,5 +1,4 @@
 import {
-  User,
   Post,
   Comment,
   Conversation,
@@ -7,6 +6,7 @@ import {
 } from './types';
 import { subDays, subHours, subMinutes } from 'date-fns';
 import { PlaceHolderImages } from './placeholder-images';
+import type { User } from '@/lib/types';
 
 const getImage = (id: string) =>
   PlaceHolderImages.find((img) => img.id === id)?.imageUrl || '';
@@ -18,8 +18,6 @@ export const users: User[] = [
     username: 'sophia_d',
     avatar: getImage('avatar-1'),
     bio: 'Digital artist & coffee enthusiast 🎨☕️ Exploring the intersection of technology and creativity.',
-    stats: { posts: 12, followers: 1250, following: 340 },
-    posts: [],
   },
   {
     id: '2',
@@ -27,8 +25,6 @@ export const users: User[] = [
     username: 'alex_chen',
     avatar: getImage('avatar-2'),
     bio: 'Frontend developer and aspiring photographer. Capturing moments and building pixels.',
-    stats: { posts: 34, followers: 876, following: 210 },
-    posts: [],
   },
   {
     id: '3',
@@ -36,8 +32,6 @@ export const users: User[] = [
     username: 'isa_r',
     avatar: getImage('avatar-3'),
     bio: 'Musician and nature lover. Strumming my guitar under the stars.',
-    stats: { posts: 5, followers: 2300, following: 150 },
-    posts: [],
   },
   {
     id: '4',
@@ -45,8 +39,6 @@ export const users: User[] = [
     username: 'liam_g',
     avatar: getImage('avatar-4'),
     bio: 'Chef, foodie, and world traveler. Join me on my culinary adventures!',
-    stats: { posts: 78, followers: 5600, following: 50 },
-    posts: [],
   },
 ];
 
@@ -95,12 +87,6 @@ export const posts: Post[] = [
   },
 ];
 
-// Assign posts to users
-users[0].posts = [posts[0]];
-users[1].posts = [posts[1]];
-users[2].posts = [posts[3]];
-users[3].posts = [posts[2]];
-
 export const conversations: Conversation[] = [
   {
     id: 'conv1',
@@ -126,8 +112,6 @@ export const notifications: Notification[] = [
     { id: 'n4', type: 'like', authorId: '1', postId: 'p2', timestamp: subDays(new Date(), 1).toISOString(), read: true },
 ];
 
-export const getUserById = (id: string): User | undefined =>
-  users.find((user) => user.id === id);
 
 export const getPostById = (id: string): Post | undefined =>
     posts.find((post) => post.id === id);

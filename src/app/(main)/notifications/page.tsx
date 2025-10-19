@@ -1,11 +1,15 @@
+'use client';
+
 import { Bell, Heart, MessageCircle, UserPlus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { notifications, getUserById } from '@/lib/placeholder-data';
+import { notifications } from '@/lib/placeholder-data';
 import { UserAvatar } from '@/components/user-avatar';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import type { Notification } from '@/lib/types';
+import type { Notification, User } from '@/lib/types';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 function NotificationIcon({ type }: { type: Notification['type'] }) {
   switch (type) {
@@ -21,12 +25,15 @@ function NotificationIcon({ type }: { type: Notification['type'] }) {
 }
 
 function NotificationText({ notification }: { notification: Notification }) {
-  const user = getUserById(notification.authorId);
+  const firestore = useFirestore();
+  const userRef = useMemoFirebase(() => doc(firestore, 'users', notification.authorId), [firestore, notification.authorId]);
+  const { data: user } = useDoc<User>(userRef);
+  
   if (!user) return null;
 
   const userLink = (
     <Link href={`/profile/${user.id}`} className="font-semibold hover:underline">
-      {user.name}
+      {user.username}
     </Link>
   );
 

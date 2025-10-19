@@ -1,9 +1,10 @@
+'use client';
+
 import Link from 'next/link';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { Post as PostType } from '@/lib/types';
-import { getUserById } from '@/lib/placeholder-data';
+import { Post as PostType, User as UserType } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { Heart, MessageCircle, Share2, MoreHorizontal } from 'lucide-react';
 import Image from 'next/image';
@@ -13,13 +14,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 type PostCardProps = {
   post: PostType;
 };
 
 export function PostCard({ post }: PostCardProps) {
-  const author = getUserById(post.authorId);
+  const firestore = useFirestore();
+  const authorRef = useMemoFirebase(() => doc(firestore, 'users', post.authorId), [firestore, post.authorId]);
+  const { data: author } = useDoc<UserType>(authorRef);
+
 
   if (!author) {
     return null;
@@ -37,7 +43,7 @@ export function PostCard({ post }: PostCardProps) {
               href={`/profile/${author.id}`}
               className="font-semibold hover:underline"
             >
-              {author.name}
+              {author.name || author.username}
             </Link>
             <div className="text-sm text-muted-foreground">
               <span>@{author.username}</span> ·{' '}
