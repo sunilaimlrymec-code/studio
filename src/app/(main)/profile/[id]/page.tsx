@@ -1,17 +1,24 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { PostCard } from '@/components/post-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { UserAvatar } from '@/components/user-avatar';
 import { Mail, UserPlus } from 'lucide-react';
 import type { Post } from '@/lib/types';
-import { users, posts as allPosts, getUserById } from '@/lib/placeholder-data';
-
+import { users, posts as placeholderPosts, getUserById } from '@/lib/placeholder-data';
 
 export default function ProfilePage({ params }: { params: { id: string } }) {
   const user = getUserById(params.id);
-  const userPosts = allPosts.filter(p => p.authorId === params.id);
+  const [userPosts, setUserPosts] = useState<Post[]>([]);
+
+  useEffect(() => {
+    const storedPosts = localStorage.getItem('user-posts');
+    const allPosts = storedPosts ? JSON.parse(storedPosts) : placeholderPosts;
+    setUserPosts(allPosts.filter((p: Post) => p.authorId === params.id));
+  }, [params.id]);
+
 
   if (!user) {
     return (
