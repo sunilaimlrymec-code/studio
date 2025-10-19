@@ -1,50 +1,68 @@
 /**
- * @fileOverview Firestore Security Rules for EchoSphere.
+ * @file Firestore Security Rules for EchoSphere Platform
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for the /users collection.
+ * This ruleset enforces a strict user-ownership model, where each user can only access their own data. This promotes data privacy and prevents unauthorized access.
  *
  * Data Structure:
- * User data is stored under /users/{userId}, where {userId} corresponds to the Firebase Auth UID.
+ * All user data is stored under the `/users/{userId}` path, where `{userId}` corresponds to the Firebase Auth UID of the user. This structure ensures clear ownership and simplifies security rule definitions.
  *
  * Key Security Decisions:
- * - Users can only read and write their own user document.
- * - Listing of users is disallowed for privacy.
+ * - User listing is disabled to prevent enumeration attacks.
+ * - Self-creation is allowed to enable new user onboarding.
+ * - Only the authenticated user can read or write their own profile data.
+ *
+ * Denormalization for Authorization:
+ * The `/users/{userId}` document's ID is enforced to match the `userId` claim from `request.auth`.
+ * This ensures that users can only create and manage their own data.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Helper function to check if the user is signed in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper function to check if the authenticated user's UID matches the requested userId
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    // Helper function to check if the authenticated user's UID matches the resource userId
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
     /**
-     * @description Enforces user-ownership for user profiles. Only the authenticated user can read and write their own profile.
+     * @description Secures the `/users/{userId}` document, ensuring only the authenticated user can access their own data.
      * @path /users/{userId}
-     * @allow (create) - An authenticated user with UID 'user123' can create their profile at /users/user123, provided that request.resource.data.id == 'user123'.
-     * @allow (get, update, delete) - An authenticated user with UID 'user123' can get, update, and delete their profile at /users/user123.
-     * @deny (create) - An authenticated user with UID 'user123' cannot create a profile at /users/anotherUser.
-     * @deny (get, update, delete) - An authenticated user with UID 'user123' cannot get, update, or delete the profile at /users/anotherUser.
-     * @principle Enforces document ownership for all operations on user profiles.
+     * @allow (create) - Authenticated user creates their own profile with matching `userId`. Example: `request.auth.uid == 'user_abc'` creates `/users/user_abc`.
+     * @allow (get) - Authenticated user reads their own profile. Example: `request.auth.uid == 'user_abc'` reads `/users/user_abc`.
+     * @allow (update) - Authenticated user updates their own profile. Example: `request.auth.uid == 'user_abc'` updates `/users/user_abc`.
+     * @allow (delete) - Authenticated user deletes their own profile. Example: `request.auth.uid == 'user_abc'` deletes `/users/user_abc`.
+     * @deny (create) - Authenticated user attempts to create a profile with a mismatched `userId`. Example: `request.auth.uid == 'user_xyz'` attempts to create `/users/user_abc`.
+     * @deny (get) - Authenticated user attempts to read another user's profile. Example: `request.auth.uid == 'user_xyz'` reads `/users/user_abc`.
+     * @deny (update) - Authenticated user attempts to update another user's profile. Example: `request.auth.uid == 'user_xyz'` updates `/users/user_abc`.
+     * @deny (delete) - Authenticated user attempts to delete another user's profile. Example: `request.auth.uid == 'user_xyz'` deletes `/users/user_abc`.
+     * @principle Enforces document ownership for all operations within the `/users/{userId}` path.
      */
     match /users/{userId} {
-      // Helper function to check if the user is signed in
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the document.
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-
-      // Helper function to check if the authenticated user is the owner of the existing document.
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
+      // Allow the user to read their own profile
       allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isExistingOwner(userId);
+
+      // Allow the user to create their own profile, but only if the userId matches
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+
+      // Allow the user to update their own profile, but only if the userId matches and is immutable
+      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+
+      // Allow the user to delete their own profile
       allow delete: if isExistingOwner(userId);
+
+      // Prevent listing of all users
+      allow list: if false;
     }
   }
 }
