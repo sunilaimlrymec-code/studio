@@ -1,10 +1,11 @@
+
 'use client';
 
 import Link from 'next/link';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { Post as PostType } from '@/lib/types';
+import { Post as PostType, Comment as CommentType } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { Heart, MessageCircle, Share2, MoreHorizontal, Twitter, Facebook, Linkedin, Link2 } from 'lucide-react';
 import Image from 'next/image';
@@ -14,27 +15,89 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getUserById } from '@/lib/placeholder-data';
-import { useState } from 'react';
+import { getUserById, comments as placeholderComments } from '@/lib/placeholder-data';
+import { useState, useEffect } from 'react';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/hooks/use-auth';
 
 type PostCardProps = {
   post: PostType;
 };
 
+function CommentSection({ comments }: { comments: CommentType[] }) {
+    if (comments.length === 0) {
+        return null;
+    }
+    
+    return (
+        <div className="mt-4 space-y-4">
+            {comments.map(comment => {
+                const author = getUserById(comment.authorId);
+                if (!author) return null;
+                return (
+                    <div key={comment.id} className="flex items-start gap-3">
+                        <UserAvatar userId={author.id} className="h-8 w-8" />
+                        <div className="flex-1">
+                            <div className="bg-muted p-3 rounded-lg">
+                                <Link href={`/profile/${author.id}`} className="font-semibold text-sm hover:underline">
+                                    {author.name || author.username}
+                                </Link>
+                                <p className="text-sm">{comment.content}</p>
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1 ml-1">
+                                {formatDistanceToNow(new Date(comment.timestamp), { addSuffix: true })}
+                            </p>
+                        </div>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
 export function PostCard({ post }: PostCardProps) {
   const author = getUserById(post.authorId);
+  const { user: currentUser } = useAuth();
   const { toast } = useToast();
   
   const [isLiked, setIsLiked] = useState(false);
   const [likes, setLikes] = useState(post.stats.likes);
   const [showCommentInput, setShowCommentInput] = useState(false);
+  const [comments, setComments] = useState<CommentType[]>([]);
+  const [commentCount, setCommentCount] = useState(post.stats.comments);
+
+  useEffect(() => {
+    setComments(placeholderComments.filter(c => c.postId === post.id));
+  }, [post.id]);
+
 
   const handleLike = () => {
     setIsLiked(!isLiked);
     setLikes(likes + (isLiked ? -1 : 1));
+  };
+
+  const handleCommentSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    const commentInput = e.currentTarget.elements.namedItem('comment') as HTMLInputElement;
+    const content = commentInput.value.trim();
+
+    if (!content) return;
+    
+    const newComment: CommentType = {
+        id: `comment-${Date.now()}`,
+        postId: post.id,
+        authorId: currentUser.id,
+        content: content,
+        timestamp: new Date().toISOString(),
+    };
+
+    setComments([newComment, ...comments]);
+    setCommentCount(commentCount + 1);
+    toast({ title: 'Comment posted!' });
+    (e.target as HTMLFormElement).reset();
   };
   
   const handleShare = (platform: 'twitter' | 'facebook' | 'linkedin' | 'copy') => {
@@ -132,7 +195,7 @@ export function PostCard({ post }: PostCardProps) {
         </Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowCommentInput(!showCommentInput)}>
           <MessageCircle className="mr-2 h-5 w-5" />
-          {post.stats.comments}
+          {commentCount}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -161,21 +224,18 @@ export function PostCard({ post }: PostCardProps) {
           </DropdownMenuContent>
         </DropdownMenu>
       </CardFooter>
+      
       {showCommentInput && (
         <div className="mt-4 px-0">
-           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              // In a real app, you would handle the comment submission here
-              toast({ title: 'Comment posted!' });
-              (e.target as HTMLFormElement).reset();
-              setShowCommentInput(false);
-            }}
-          >
-          <Input placeholder="Write a comment..." />
+           <form onSubmit={handleCommentSubmit} className="flex items-center gap-2">
+            <UserAvatar userId={currentUser!.id} className="h-8 w-8" />
+            <Input name="comment" placeholder="Write a comment..." className="flex-1" />
+            <Button type="submit" size="sm">Post</Button>
           </form>
         </div>
       )}
+      
+      <CommentSection comments={comments} />
     </Card>
   );
 }
