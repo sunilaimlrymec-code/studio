@@ -127,17 +127,17 @@ export function PostCard({ post }: PostCardProps) {
       </CardContent>
       <CardFooter className="p-0 mt-4 flex justify-between">
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleLike}>
-          <Heart className={cn("mr-2", isLiked && 'fill-red-500 text-red-500')} />
+          <Heart className={cn("mr-2 h-5 w-5", isLiked && 'fill-red-500 text-red-500')} />
           {likes}
         </Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowCommentInput(!showCommentInput)}>
-          <MessageCircle className="mr-2" />
+          <MessageCircle className="mr-2 h-5 w-5" />
           {post.stats.comments}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" className="text-muted-foreground">
-              <Share2 className="mr-2" />
+              <Share2 className="mr-2 h-5 w-5" />
               Share
             </Button>
           </DropdownMenuTrigger>
@@ -169,6 +169,7 @@ export function PostCard({ post }: PostCardProps) {
               // In a real app, you would handle the comment submission here
               toast({ title: 'Comment posted!' });
               (e.target as HTMLFormElement).reset();
+              setShowCommentInput(false);
             }}
           >
           <Input placeholder="Write a comment..." />
