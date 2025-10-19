@@ -12,57 +12,32 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth, useFirestore, useUser } from '@/firebase';
-import { initiateEmailSignUp } from '@/firebase/non-blocking-login';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { doc } from 'firebase/firestore';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldX } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 
 export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const auth = useAuth();
-  const firestore = useFirestore();
   const router = useRouter();
-  const { user, isUserLoading } = useUser();
+  const { signup } = useAuth();
 
-  useEffect(() => {
-    if (auth.currentUser) {
-        setDocumentNonBlocking(doc(firestore, 'users', auth.currentUser.uid), {
-            id: auth.currentUser.uid,
-            username: username
-        }, { merge: true });
-    }
-  }, [auth.currentUser, firestore, username]);
-
-  useEffect(() => {
-    if (!isUserLoading && user) {
-        router.push('/');
-    }
-  }, [user, isUserLoading, router]);
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    initiateEmailSignUp(auth, email, password, (err) => {
-      if (err.code === 'auth/email-already-in-use') {
-        setError('This email is already in use. Please try another one or log in.');
-      } else {
-        setError('An unexpected error occurred during sign-up. Please try again.');
-        console.error(err);
-      }
-    });
+    try {
+        await signup(username, email, password);
+        router.push('/');
+    } catch (err: any) {
+        setError(err.message);
+    }
   };
   
-  if (isUserLoading || user) {
-    return <div className="flex items-center justify-center h-screen"><p>Loading...</p></div>
-  }
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">

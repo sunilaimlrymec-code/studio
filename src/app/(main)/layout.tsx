@@ -2,27 +2,26 @@
 
 import { MainSidebar } from '@/components/main-sidebar';
 import { SidebarProvider, Sidebar, SidebarInset } from '@/components/ui/sidebar';
-import { ReactNode, useEffect } from 'react';
-import { useUser } from '@/firebase';
+import { ReactNode } from 'react';
+import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
-import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { AuthProvider } from '@/hooks/use-auth';
 
 function MainLayoutContent({ children }: { children: ReactNode }) {
-  const { user, isUserLoading } = useUser();
+  const { user, isLoading } = useAuth();
   const router = useRouter();
 
-  useEffect(() => {
-    if (!isUserLoading && !user) {
-      router.push('/login');
-    }
-  }, [user, isUserLoading, router]);
-
-  if (isUserLoading || !user) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center h-screen">
         <p>Loading...</p>
       </div>
     );
+  }
+
+  if (!user) {
+    router.push('/login');
+    return null;
   }
 
   return (
@@ -37,8 +36,8 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
 
 export default function MainLayout({ children }: { children: ReactNode }) {
   return (
-    <FirebaseClientProvider>
+    <AuthProvider>
       <MainLayoutContent>{children}</MainLayoutContent>
-    </FirebaseClientProvider>
+    </AuthProvider>
   );
 }

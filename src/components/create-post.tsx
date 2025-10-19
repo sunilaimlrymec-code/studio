@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -7,14 +6,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
 import { Image as ImageIcon, Send } from 'lucide-react';
-import { useUser } from '@/firebase';
+import { useAuth } from '@/hooks/use-auth';
 
 type CreatePostProps = {
   onCreatePost: (content: string) => void;
 };
 
 export function CreatePost({ onCreatePost }: CreatePostProps) {
-  const { user } = useUser();
+  const { user } = useAuth();
   const [content, setContent] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -32,7 +31,7 @@ export function CreatePost({ onCreatePost }: CreatePostProps) {
     <Card>
       <CardContent className="p-4">
         <div className="flex items-start gap-4">
-          <UserAvatar userId={user.uid} />
+          <UserAvatar userId={user.id} />
           <div className="flex-1">
             <form onSubmit={handleSubmit}>
               <Textarea

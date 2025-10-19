@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
-import { Post as PostType, User as UserType } from '@/lib/types';
+import { Post as PostType } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { Heart, MessageCircle, Share2, MoreHorizontal } from 'lucide-react';
 import Image from 'next/image';
@@ -14,30 +14,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc, Timestamp } from 'firebase/firestore';
+import { getUserById } from '@/lib/placeholder-data';
 
 type PostCardProps = {
   post: PostType;
 };
 
 export function PostCard({ post }: PostCardProps) {
-  const firestore = useFirestore();
-  const authorRef = useMemoFirebase(() => doc(firestore, 'users', post.authorId), [firestore, post.authorId]);
-  const { data: author } = useDoc<UserType>(authorRef);
+  const author = getUserById(post.authorId);
 
   const getPostTimestamp = () => {
     if (!post.timestamp) return 'Just now';
     
-    let date: Date;
-    if (post.timestamp instanceof Timestamp) {
-      date = post.timestamp.toDate();
-    } else if (typeof post.timestamp === 'string') {
-      date = new Date(post.timestamp);
-    } else {
-        return "a while ago";
-    }
-
+    const date = new Date(post.timestamp);
     return formatDistanceToNow(date, { addSuffix: true });
   }
 
@@ -61,7 +50,7 @@ export function PostCard({ post }: PostCardProps) {
             </Link>
             <div className="text-sm text-muted-foreground">
               <span>@{author.username}</span> ·{' '}
-              <time dateTime={post.timestamp ? (post.timestamp instanceof Timestamp ? post.timestamp.toDate().toISOString() : new Date(post.timestamp).toISOString()) : new Date().toISOString()}>
+              <time dateTime={new Date(post.timestamp).toISOString()}>
                 {getPostTimestamp()}
               </time>
             </div>

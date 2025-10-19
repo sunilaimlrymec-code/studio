@@ -7,8 +7,8 @@ import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import type { Notification, User } from '@/lib/types';
-import { useDoc, useFirestore, useMemoFirebase, useCollection, useUser } from '@/firebase';
-import { collection, doc, query, where, Timestamp, orderBy } from 'firebase/firestore';
+import { notifications as placeholderNotifications, getUserById } from '@/lib/placeholder-data';
+import { useAuth } from '@/hooks/use-auth';
 
 function NotificationIcon({ type }: { type: Notification['type'] }) {
   switch (type) {
@@ -24,9 +24,7 @@ function NotificationIcon({ type }: { type: Notification['type'] }) {
 }
 
 function NotificationText({ notification }: { notification: Notification }) {
-  const firestore = useFirestore();
-  const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', notification.authorId) : null, [firestore, notification.authorId]);
-  const { data: user } = useDoc<User>(userRef);
+  const user = getUserById(notification.authorId);
   
   if (!user) return null;
 
@@ -65,34 +63,18 @@ function NotificationText({ notification }: { notification: Notification }) {
 }
 
 export default function NotificationsPage() {
-  const { user: currentUser } = useUser();
-  const firestore = useFirestore();
+  const { user: currentUser } = useAuth();
 
-  const notificationsQuery = useMemoFirebase(() => {
-    if (!firestore || !currentUser) return null;
-    return query(collection(firestore, 'notifications'), where('recipientId', '==', currentUser.uid), orderBy('timestamp', 'desc'));
-  }, [firestore, currentUser]);
+  if (!currentUser) {
+    return <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6 lg:px-8">Loading notifications...</div>;
+  }
 
-  const { data: notifications } = useCollection<Notification>(notificationsQuery);
+  const notifications = placeholderNotifications.filter(n => n.recipientId === currentUser.id);
 
   const getNotificationTimestamp = (timestamp: any) => {
     if (!timestamp) return 'Just now';
-    let date: Date;
-    if (timestamp instanceof Timestamp) {
-      date = timestamp.toDate();
-    } else if (typeof timestamp === 'string') {
-      date = new Date(timestamp);
-    } else if (timestamp.seconds) {
-      date = new Date(timestamp.seconds * 1000)
-    }
-    else {
-        return "a while ago";
-    }
+    let date = new Date(timestamp);
     return formatDistanceToNow(date, { addSuffix: true });
-  }
-
-  if (!notifications) {
-    return <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6 lg:px-8">Loading notifications...</div>;
   }
 
   return (

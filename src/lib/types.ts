@@ -1,9 +1,9 @@
-import { Timestamp } from "firebase/firestore";
 
 export type User = {
   id: string;
   name?: string;
   username: string;
+  email?: string;
   avatar?: string;
   bio?: string;
 };
@@ -13,7 +13,7 @@ export type Post = {
   authorId: string;
   content: string;
   image?: string;
-  timestamp: Timestamp | string;
+  timestamp: string;
   stats: {
     likes: number;
     comments: number;
@@ -22,16 +22,18 @@ export type Post = {
 
 export type Comment = {
   id: string;
+  postId: string;
   authorId: string;
   content: string;
-  timestamp: Timestamp | string;
+  timestamp: string;
 };
 
 export type Message = {
   id: string;
+  conversationId: string;
   senderId: string;
   content: string;
-  timestamp: Timestamp | string;
+  timestamp: string;
 };
 
 export type Conversation = {
@@ -45,6 +47,6 @@ export type Notification = {
   recipientId: string;
   authorId: string;
   postId?: string;
-  timestamp: Timestamp | string;
+  timestamp: string;
   read: boolean;
 };

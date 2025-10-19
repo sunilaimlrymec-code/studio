@@ -21,7 +21,7 @@ import {
 import Link from 'next/link';
 import { UserAvatar } from './user-avatar';
 import { Separator } from './ui/separator';
-import { useAuth, useUser } from '@/firebase';
+import { useAuth } from '@/hooks/use-auth';
 
 const navItems = [
   { href: '/', icon: Home, label: 'Home' },
@@ -32,12 +32,7 @@ const navItems = [
 
 export function MainSidebar() {
   const pathname = usePathname();
-  const { user } = useUser();
-  const auth = useAuth();
-
-  const handleLogout = () => {
-    auth.signOut();
-  }
+  const { user, logout } = useAuth();
 
   return (
     <>
@@ -92,10 +87,10 @@ export function MainSidebar() {
            {user && <SidebarMenuItem>
               <SidebarMenuButton
                 asChild
-                isActive={pathname.startsWith(`/profile/${user.uid}`)}
+                isActive={pathname.startsWith(`/profile/${user.id}`)}
                 tooltip={{ children: 'Profile' }}
               >
-                <Link href={`/profile/${user.uid}`}>
+                <Link href={`/profile/${user.id}`}>
                   <User />
                   <span>Profile</span>
                 </Link>
@@ -121,7 +116,7 @@ export function MainSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={{ children: 'Logout' }} onClick={handleLogout}>
+            <SidebarMenuButton asChild tooltip={{ children: 'Logout' }} onClick={logout}>
               <Link href="/login">
                 <LogOut />
                 <span>Logout</span>
@@ -132,10 +127,10 @@ export function MainSidebar() {
         <Separator className="my-4" />
         {user && (
           <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-            <UserAvatar userId={user.uid} />
+            <UserAvatar userId={user.id} />
             <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-                <span className="font-semibold text-sm">{user.displayName || user.email}</span>
-                <span className="text-xs text-muted-foreground">@{user.email}</span>
+                <span className="font-semibold text-sm">{user.name || user.email}</span>
+                <span className="text-xs text-muted-foreground">@{user.username}</span>
             </div>
         </div>
         )}

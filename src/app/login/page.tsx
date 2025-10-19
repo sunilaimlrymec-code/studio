@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -12,33 +12,39 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/firebase';
-import { initiateEmailSignIn } from '@/firebase/non-blocking-login';
+import { useAuth } from '@/hooks/use-auth';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
-import { useEffect } from 'react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ShieldX } from 'lucide-react';
+
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('liam@example.com');
+  const [password, setPassword] = useState('password123');
+  const [error, setError] = useState<string | null>(null);
   const auth = useAuth();
   const router = useRouter();
-  const { user, isUserLoading } = useUser();
 
   useEffect(() => {
-    if (!isUserLoading && user) {
+    if (auth.user) {
       router.push('/');
     }
-  }, [user, isUserLoading, router]);
+  }, [auth.user, router]);
 
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    initiateEmailSignIn(auth, email, password);
+    setError(null);
+    try {
+      await auth.login(email, password);
+      router.push('/');
+    } catch (err: any) {
+      setError(err.message);
+    }
   };
 
-  if (isUserLoading || user) {
+  if (auth.isLoading) {
     return <div className="flex items-center justify-center h-screen"><p>Loading...</p></div>
   }
 
@@ -48,11 +54,19 @@ export default function LoginPage() {
         <CardHeader>
           <CardTitle className="text-2xl">Login</CardTitle>
           <CardDescription>
-            Enter your email below to login to your account.
+            Enter your email below to login to your account. <br />
+            Use `liam@example.com` and `password123` to log in.
           </CardDescription>
         </CardHeader>
         <form onSubmit={handleSignIn}>
           <CardContent className="grid gap-4">
+            {error && (
+              <Alert variant="destructive">
+                <ShieldX className="h-4 w-4" />
+                <AlertTitle>Login Failed</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
               <Input

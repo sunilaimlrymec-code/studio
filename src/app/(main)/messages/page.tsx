@@ -12,20 +12,16 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
-import type { Conversation, Message, User } from '@/lib/types';
+import type { Conversation, Message } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, doc, query, where, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
+import { useAuth } from '@/hooks/use-auth';
+import { conversations as allConversations, messages as allMessages, users as allUsers } from '@/lib/placeholder-data';
+import { getUserById } from '@/lib/placeholder-data';
 
 const UserDisplay = ({ userId }: { userId: string }) => {
-  const firestore = useFirestore();
-  const userRef = useMemoFirebase(
-    () => (firestore ? doc(firestore, 'users', userId) : null),
-    [firestore, userId]
-  );
-  const { data: user } = useDoc<User>(userRef);
+    const user = getUserById(userId);
 
   if (!user) {
     return <p className="font-semibold">User</p>;
@@ -36,15 +32,10 @@ const UserDisplay = ({ userId }: { userId: string }) => {
 
 
 export default function MessagesPage() {
-  const { user: currentUser } = useUser();
-  const firestore = useFirestore();
-
-  const conversationsQuery = useMemoFirebase(() => {
-    if (!firestore || !currentUser) return null;
-    return query(collection(firestore, 'conversations'), where('participantIds', 'array-contains', currentUser.uid));
-  }, [firestore, currentUser]);
-
-  const { data: conversations } = useCollection<Conversation>(conversationsQuery);
+  const { user: currentUser } = useAuth();
+  
+  const [conversations, setConversations] = useState(allConversations.filter(c => c.participantIds.includes(currentUser!.id)));
+  const [messages, setMessages] = useState<Message[]>([]);
   
   const [selectedConversation, setSelectedConversation] =
     useState<Conversation | null>(null);
@@ -54,30 +45,30 @@ export default function MessagesPage() {
   const getParticipantId = (convo: Conversation) => {
     if (!currentUser) return null;
     return convo.participantIds.find(
-      (id) => id !== currentUser.uid
+      (id) => id !== currentUser.id
     );
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firestore || !currentUser || !selectedConversation || !newMessage.trim()) return;
+    if (!currentUser || !selectedConversation || !newMessage.trim()) return;
 
-    const messagesCollection = collection(firestore, 'conversations', selectedConversation.id, 'messages');
-    await addDoc(messagesCollection, {
-        senderId: currentUser.uid,
+    const newMsg: Message = {
+        id: `msg-${Date.now()}`,
+        senderId: currentUser.id,
         content: newMessage,
-        timestamp: serverTimestamp(),
-    });
+        timestamp: new Date().toISOString(),
+    };
 
+    setMessages([...messages, newMsg]);
     setNewMessage('');
   };
   
-  const conversationMessagesQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedConversation) return null;
-    return query(collection(firestore, 'conversations', selectedConversation.id, 'messages'), orderBy('timestamp', 'asc'));
-  }, [firestore, selectedConversation]);
+  const selectConversation = (convo: Conversation) => {
+    setSelectedConversation(convo);
+    setMessages(allMessages.filter(m => m.conversationId === convo.id));
+  };
 
-  const { data: messages } = useCollection<Message>(conversationMessagesQuery);
 
   if (!currentUser) {
     return <div>Loading...</div>
@@ -102,11 +93,12 @@ export default function MessagesPage() {
                 {conversations && conversations.map((convo) => {
                   const participantId = getParticipantId(convo);
                   if(!participantId) return null;
+                  const participant = getUserById(participantId);
 
                   return (
                     <button
                       key={convo.id}
-                      onClick={() => setSelectedConversation(convo)}
+                      onClick={() => selectConversation(convo)}
                       className={cn(
                         'flex items-center gap-4 p-4 text-left hover:bg-muted/50 transition-colors w-full',
                         selectedConversation?.id === convo.id && 'bg-muted'
@@ -116,7 +108,7 @@ export default function MessagesPage() {
                       <div className="flex-1 truncate">
                         <UserDisplay userId={participantId} />
                         <p className="text-sm text-muted-foreground truncate">
-                          ...
+                          {participant?.bio}
                         </p>
                       </div>
                     </button>
@@ -143,8 +135,7 @@ export default function MessagesPage() {
                 <ScrollArea className="h-full p-6">
                   <div className="space-y-6">
                     {messages && messages.map((message: Message) => {
-                      const isCurrentUser = message.senderId === currentUser.uid;
-                      const timestamp = message.timestamp as any;
+                      const isCurrentUser = message.senderId === currentUser.id;
                       return (
                         <div
                           key={message.id}
@@ -163,8 +154,8 @@ export default function MessagesPage() {
                             )}
                           >
                             <p className="text-sm">{message.content}</p>
-                            {timestamp && <p className="text-xs text-right mt-1 opacity-70">
-                              {formatDistanceToNow(new Date(timestamp.seconds * 1000), {
+                            {message.timestamp && <p className="text-xs text-right mt-1 opacity-70">
+                              {formatDistanceToNow(new Date(message.timestamp), {
                                 addSuffix: true,
                               })}
                             </p>}

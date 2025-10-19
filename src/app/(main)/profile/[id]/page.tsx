@@ -5,26 +5,18 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { UserAvatar } from '@/components/user-avatar';
 import { Mail, UserPlus } from 'lucide-react';
-import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where, orderBy } from 'firebase/firestore';
-import type { User, Post } from '@/lib/types';
+import type { Post } from '@/lib/types';
+import { users, posts as allPosts, getUserById } from '@/lib/placeholder-data';
 
 
 export default function ProfilePage({ params }: { params: { id: string } }) {
-  const firestore = useFirestore();
-  const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', params.id) : null, [firestore, params.id]);
-  const { data: user } = useDoc<User>(userRef);
-
-  const postsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return query(collection(firestore, 'posts'), where('authorId', '==', params.id), orderBy('timestamp', 'desc'));
-  }, [firestore, params.id]);
-  const { data: userPosts } = useCollection<Post>(postsQuery);
+  const user = getUserById(params.id);
+  const userPosts = allPosts.filter(p => p.authorId === params.id);
 
   if (!user) {
     return (
       <div className="flex items-center justify-center h-screen">
-        <p>Loading user profile...</p>
+        <p>User not found.</p>
       </div>
     );
   }
@@ -59,7 +51,7 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
       <div className="mt-8">
         <h2 className="text-2xl font-headline font-bold mb-4">Posts</h2>
         <div className="space-y-6">
-          {userPosts && userPosts.map((post) => (
+          {userPosts.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}
         </div>
