@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CreatePost } from '@/components/create-post';
 import { PostCard } from '@/components/post-card';
 import type { Post } from '@/lib/types';
@@ -9,11 +9,22 @@ import { posts as placeholderPosts } from '@/lib/placeholder-data';
 
 export default function HomePage() {
   const { user } = useAuth();
-  const [posts, setPosts] = useState<Post[]>(placeholderPosts);
+  const [posts, setPosts] = useState<Post[]>([]);
+
+  useEffect(() => {
+    // This code runs only on the client, after the component has mounted.
+    const storedPosts = localStorage.getItem('user-posts');
+    if (storedPosts) {
+      setPosts(JSON.parse(storedPosts));
+    } else {
+      // If no posts are in local storage, initialize with placeholder data.
+      setPosts(placeholderPosts);
+    }
+  }, []);
 
   const handleCreatePost = (content: string, image?: string) => {
     if (!user) return;
-    
+
     const newPost: Post = {
       id: `post-${Date.now()}`,
       authorId: user.id,
@@ -26,7 +37,9 @@ export default function HomePage() {
       },
     };
 
-    setPosts([newPost, ...posts]);
+    const updatedPosts = [newPost, ...posts];
+    setPosts(updatedPosts);
+    localStorage.setItem('user-posts', JSON.stringify(updatedPosts));
   };
 
   return (
