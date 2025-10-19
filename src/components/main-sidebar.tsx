@@ -20,13 +20,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { UserAvatar } from './user-avatar';
-import { users } from '@/lib/placeholder-data';
-import { Button } from './ui/button';
 import { Separator } from './ui/separator';
+import { useAuth, useUser } from '@/firebase';
 
 const navItems = [
   { href: '/', icon: Home, label: 'Home' },
-  { href: '/profile/1', icon: User, label: 'Profile' },
   { href: '/messages', icon: MessageSquare, label: 'Messages' },
   { href: '/notifications', icon: Bell, label: 'Notifications' },
   { href: '/moderation', icon: ShieldCheck, label: 'Moderation' },
@@ -34,7 +32,12 @@ const navItems = [
 
 export function MainSidebar() {
   const pathname = usePathname();
-  const currentUser = users[0];
+  const { user } = useUser();
+  const auth = useAuth();
+
+  const handleLogout = () => {
+    auth.signOut();
+  }
 
   return (
     <>
@@ -86,6 +89,18 @@ export function MainSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
+           {user && <SidebarMenuItem>
+              <SidebarMenuButton
+                asChild
+                isActive={pathname.startsWith(`/profile/${user.uid}`)}
+                tooltip={{ children: 'Profile' }}
+              >
+                <Link href={`/profile/${user.uid}`}>
+                  <User />
+                  <span>Profile</span>
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>}
         </SidebarMenu>
       </SidebarContent>
 
@@ -106,8 +121,8 @@ export function MainSidebar() {
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip={{ children: 'Logout' }}>
-              <Link href="#">
+            <SidebarMenuButton asChild tooltip={{ children: 'Logout' }} onClick={handleLogout}>
+              <Link href="/login">
                 <LogOut />
                 <span>Logout</span>
               </Link>
@@ -115,13 +130,15 @@ export function MainSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
         <Separator className="my-4" />
-        <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-            <UserAvatar userId={currentUser.id} />
+        {user && (
+          <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
+            <UserAvatar userId={user.uid} />
             <div className="flex flex-col group-data-[collapsible=icon]:hidden">
-                <span className="font-semibold text-sm">{currentUser.name}</span>
-                <span className="text-xs text-muted-foreground">@{currentUser.username}</span>
+                <span className="font-semibold text-sm">{user.displayName || user.email}</span>
+                <span className="text-xs text-muted-foreground">@{user.email}</span>
             </div>
         </div>
+        )}
       </SidebarFooter>
     </>
   );
