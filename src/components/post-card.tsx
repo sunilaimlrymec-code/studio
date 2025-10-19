@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { UserAvatar } from './user-avatar';
 import { Post as PostType } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
-import { Heart, MessageCircle, Share2, MoreHorizontal } from 'lucide-react';
+import { Heart, MessageCircle, Share2, MoreHorizontal, Twitter, Facebook, Linkedin, Link2 } from 'lucide-react';
 import Image from 'next/image';
 import {
   DropdownMenu,
@@ -37,13 +37,32 @@ export function PostCard({ post }: PostCardProps) {
     setLikes(likes + (isLiked ? -1 : 1));
   };
   
-  const handleShare = () => {
+  const handleShare = (platform: 'twitter' | 'facebook' | 'linkedin' | 'copy') => {
     const postUrl = `${window.location.origin}/post/${post.id}`;
-    navigator.clipboard.writeText(postUrl);
-    toast({
-      title: 'Link Copied!',
-      description: 'The post link has been copied to your clipboard.',
-    });
+    const text = encodeURIComponent(post.content);
+
+    let shareUrl = '';
+
+    switch (platform) {
+      case 'twitter':
+        shareUrl = `https://twitter.com/intent/tweet?url=${postUrl}&text=${text}`;
+        break;
+      case 'facebook':
+        shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${postUrl}`;
+        break;
+      case 'linkedin':
+        shareUrl = `https://www.linkedin.com/shareArticle?mini=true&url=${postUrl}`;
+        break;
+      case 'copy':
+        navigator.clipboard.writeText(postUrl);
+        toast({
+          title: 'Link Copied!',
+          description: 'The post link has been copied to your clipboard.',
+        });
+        return;
+    }
+
+    window.open(shareUrl, '_blank', 'noopener,noreferrer');
   };
 
   const getPostTimestamp = () => {
@@ -115,10 +134,32 @@ export function PostCard({ post }: PostCardProps) {
           <MessageCircle className="mr-2" />
           {post.stats.comments}
         </Button>
-        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleShare}>
-          <Share2 className="mr-2" />
-          Share
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="text-muted-foreground">
+              <Share2 className="mr-2" />
+              Share
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem onClick={() => handleShare('copy')}>
+              <Link2 className="mr-2 h-4 w-4" />
+              <span>Copy Link</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleShare('twitter')}>
+              <Twitter className="mr-2 h-4 w-4" />
+              <span>Share on Twitter</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleShare('facebook')}>
+              <Facebook className="mr-2 h-4 w-4" />
+              <span>Share on Facebook</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleShare('linkedin')}>
+              <Linkedin className="mr-2 h-4 w-4" />
+              <span>Share on LinkedIn</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </CardFooter>
       {showCommentInput && (
         <div className="mt-4 px-0">
