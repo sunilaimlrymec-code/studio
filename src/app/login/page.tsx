@@ -18,7 +18,6 @@ import { useRouter } from 'next/navigation';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { ShieldX } from 'lucide-react';
 
-
 export default function LoginPage() {
   const [email, setEmail] = useState('liam@example.com');
   const [password, setPassword] = useState('password123');
@@ -28,12 +27,11 @@ export default function LoginPage() {
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
-    // If the user is already logged in and loading is complete, redirect them.
+    // Redirect if the user is already logged in once auth state is confirmed.
     if (user && !isLoading) {
       router.push('/');
     }
   }, [user, isLoading, router]);
-
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,22 +39,25 @@ export default function LoginPage() {
     setIsSigningIn(true);
     try {
       await login(email, password);
-      // The useEffect hook will handle the redirect
+      // The useEffect hook will handle the successful redirect.
     } catch (err: any) {
       setError(err.message);
+    } finally {
       setIsSigningIn(false);
     }
   };
-  
-  // If still loading the user state or if the user is found, don't render the form yet.
-  // This prevents the flicker.
-  if (isLoading || user) {
+
+  // Prevent rendering the form if the user is already logged in and we are about to redirect.
+  if (user) {
     return (
       <div className="flex items-center justify-center h-screen">
         <p>Loading...</p>
       </div>
     );
   }
+
+  // The isLoading state from the auth hook or the local isSigningIn state determines if the form is disabled.
+  const formDisabled = isLoading || isSigningIn;
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-background">
@@ -86,7 +87,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                disabled={isSigningIn}
+                disabled={formDisabled}
               />
             </div>
             <div className="grid gap-2">
@@ -97,12 +98,12 @@ export default function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isSigningIn}
+                disabled={formDisabled}
               />
             </div>
           </CardContent>
           <CardFooter className="flex flex-col">
-            <Button className="w-full" type="submit" disabled={isSigningIn}>
+            <Button className="w-full" type="submit" disabled={formDisabled}>
               {isSigningIn ? 'Signing In...' : 'Sign in'}
             </Button>
             <div className="mt-4 text-center text-sm">
