@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import type { Notification, User } from '@/lib/types';
 import { useDoc, useFirestore, useMemoFirebase, useCollection, useUser } from '@/firebase';
-import { collection, doc, query, where, Timestamp } from 'firebase/firestore';
+import { collection, doc, query, where, Timestamp, orderBy } from 'firebase/firestore';
 
 function NotificationIcon({ type }: { type: Notification['type'] }) {
   switch (type) {
@@ -70,19 +70,22 @@ export default function NotificationsPage() {
 
   const notificationsQuery = useMemoFirebase(() => {
     if (!firestore || !currentUser) return null;
-    return query(collection(firestore, 'notifications'), where('recipientId', '==', currentUser.uid));
+    return query(collection(firestore, 'notifications'), where('recipientId', '==', currentUser.uid), orderBy('timestamp', 'desc'));
   }, [firestore, currentUser]);
 
   const { data: notifications } = useCollection<Notification>(notificationsQuery);
 
-  const getNotificationTimestamp = (timestamp: string | Timestamp) => {
+  const getNotificationTimestamp = (timestamp: any) => {
     if (!timestamp) return 'Just now';
     let date: Date;
     if (timestamp instanceof Timestamp) {
       date = timestamp.toDate();
     } else if (typeof timestamp === 'string') {
       date = new Date(timestamp);
-    } else {
+    } else if (timestamp.seconds) {
+      date = new Date(timestamp.seconds * 1000)
+    }
+    else {
         return "a while ago";
     }
     return formatDistanceToNow(date, { addSuffix: true });

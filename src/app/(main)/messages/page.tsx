@@ -17,7 +17,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, doc, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, where, addDoc, serverTimestamp, orderBy } from 'firebase/firestore';
 
 const UserDisplay = ({ userId }: { userId: string }) => {
   const firestore = useFirestore();
@@ -74,12 +74,12 @@ export default function MessagesPage() {
   
   const conversationMessagesQuery = useMemoFirebase(() => {
     if (!firestore || !selectedConversation) return null;
-    return query(collection(firestore, 'conversations', selectedConversation.id, 'messages'), where('timestamp', '!=', null));
+    return query(collection(firestore, 'conversations', selectedConversation.id, 'messages'), orderBy('timestamp', 'asc'));
   }, [firestore, selectedConversation]);
 
   const { data: messages } = useCollection<Message>(conversationMessagesQuery);
 
-  if (!currentUser || !conversations) {
+  if (!currentUser) {
     return <div>Loading...</div>
   }
 
@@ -99,7 +99,7 @@ export default function MessagesPage() {
           <CardContent className="p-0 flex-1">
             <ScrollArea className="h-full">
               <div className="flex flex-col">
-                {conversations.map((convo) => {
+                {conversations && conversations.map((convo) => {
                   const participantId = getParticipantId(convo);
                   if(!participantId) return null;
 
@@ -144,6 +144,7 @@ export default function MessagesPage() {
                   <div className="space-y-6">
                     {messages && messages.map((message: Message) => {
                       const isCurrentUser = message.senderId === currentUser.uid;
+                      const timestamp = message.timestamp as any;
                       return (
                         <div
                           key={message.id}
@@ -162,8 +163,8 @@ export default function MessagesPage() {
                             )}
                           >
                             <p className="text-sm">{message.content}</p>
-                            {message.timestamp && <p className="text-xs text-right mt-1 opacity-70">
-                              {formatDistanceToNow(new Date(message.timestamp), {
+                            {timestamp && <p className="text-xs text-right mt-1 opacity-70">
+                              {formatDistanceToNow(new Date(timestamp.seconds * 1000), {
                                 addSuffix: true,
                               })}
                             </p>}

@@ -1,66 +1,66 @@
 /**
- * @fileoverview Firestore Security Rules for the EchoSphere platform.
+ * @fileoverview Firestore Security Rules for EchoSphere.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model. Each user can only
- * read and write their own data.  No user data is publicly accessible.
+ * This ruleset enforces a strict user-ownership model for the /users collection. Only the authenticated user who owns a document can read, update, or delete it.
  *
  * Data Structure:
- * All user data is stored under the `/users/{userId}` collection,
- * where `{userId}` corresponds to the Firebase Authentication UID. Each
- * document contains user-specific information, such as the username.
+ * All user data is stored under the /users/{userId} path, where {userId} corresponds to the Firebase Auth UID. Each document contains user-specific data like username.
  *
  * Key Security Decisions:
- * - Users can only access their own documents.
- * - User listing is disallowed to prevent enumeration.
+ * - User listing is disallowed for privacy.
+ * - All write operations are strictly controlled by user ownership, ensuring that only the authenticated user can modify their data.
  *
  * Denormalization for Authorization:
- *  - The `/users/{userId}` documents use the `userId` from the path directly as the document ID.
- *    This ensures path consistency and simplifies ownership checks.
+ * The user's Firebase Auth UID is used directly as the document ID in the /users/{userId} path. This denormalization allows for efficient and secure authorization checks using the `isOwner(userId)` helper function, without requiring additional reads.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user documents.  Users can only read and write their own data.
+     * @description Controls access to user documents in the /users collection.
      * @path /users/{userId}
-     * @allow (create) - If the user is signed in and the userId matches the authenticated user's UID. Example: A user with UID 'user123' creating their own document.
-     * @allow (get) - If the user is signed in and the userId matches the authenticated user's UID. Example: A user with UID 'user123' reading their own document.
-     * @allow (update) - If the user is signed in and the userId matches the authenticated user's UID and the document exists. Example: A user with UID 'user123' updating their own document.
-     * @allow (delete) - If the user is signed in and the userId matches the authenticated user's UID and the document exists. Example: A user with UID 'user123' deleting their own document.
-     * @allow (list) - If the user is signed in and the userId matches the authenticated user's UID. Example: A user with UID 'user123' listing their own document.
-     * @deny (create) - If the user is not signed in. Example: An unauthenticated user attempting to create a user document.
-     * @deny (create) - If the userId does not match the authenticated user's UID. Example: A user with UID 'user123' attempting to create a document for 'user456'.
-     * @deny (get) - If the user is not signed in. Example: An unauthenticated user attempting to read a user document.
-     * @deny (get) - If the userId does not match the authenticated user's UID. Example: A user with UID 'user123' attempting to read a document for 'user456'.
-     * @deny (update) - If the user is not signed in. Example: An unauthenticated user attempting to update a user document.
-     * @deny (update) - If the userId does not match the authenticated user's UID. Example: A user with UID 'user123' attempting to update a document for 'user456'.
-     * @deny (delete) - If the user is not signed in. Example: An unauthenticated user attempting to delete a user document.
-     * @deny (delete) - If the userId does not match the authenticated user's UID. Example: A user with UID 'user123' attempting to delete a document for 'user456'.
-     * @deny (list) - If the user is not signed in. Example: An unauthenticated user attempting to list user documents.
-     * @deny (list) - If the userId does not match the authenticated user's UID. Example: A user with UID 'user123' attempting to list documents for 'user456'.
-     * @principle Enforces document ownership for all operations, ensuring data privacy and security.
+     * @allow (create) - User 'abc' can create their own document if request.auth.uid == 'abc'.
+     * @allow (get) - User 'abc' can read their own document if request.auth.uid == 'abc'.
+     * @allow (update) - User 'abc' can update their own document if request.auth.uid == 'abc' and the document exists.
+     * @allow (delete) - User 'abc' can delete their own document if request.auth.uid == 'abc' and the document exists.
+     * @deny (create) - User 'def' cannot create a document with ID 'abc'.
+     * @deny (get) - User 'def' cannot read user 'abc' document.
+     * @deny (update) - User 'def' cannot update user 'abc' document.
+     * @deny (delete) - User 'def' cannot delete user 'abc' document.
+     * @principle Enforces document ownership for all operations on user documents.
      */
     match /users/{userId} {
+      // Helper function to check if the request is from a signed-in user.
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      // Helper function to check if the request is made by the owner of the document.
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      // Helper function to check if the request is made by the owner of an existing document.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      // Allow a user to create their own document.
       allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
+
+      // Allow a user to get their own document.
       allow get: if isSignedIn() && isOwner(userId);
+
+      // Deny listing of all user documents.
+      allow list: if false;
+
+      // Allow a user to update their own document, if it exists. Enforce immutability for userId.
       allow update: if isSignedIn() && isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+
+      // Allow a user to delete their own document, if it exists.
       allow delete: if isSignedIn() && isExistingOwner(userId);
-      allow list: if isSignedIn() && isOwner(userId);
-    }
-
-    // Helper functions
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
     }
   }
 }
