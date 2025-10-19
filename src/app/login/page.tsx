@@ -23,29 +23,39 @@ export default function LoginPage() {
   const [email, setEmail] = useState('liam@example.com');
   const [password, setPassword] = useState('password123');
   const [error, setError] = useState<string | null>(null);
-  const auth = useAuth();
+  const { user, login, isLoading } = useAuth();
   const router = useRouter();
+  const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
-    if (auth.user) {
+    // If the user is already logged in and loading is complete, redirect them.
+    if (user && !isLoading) {
       router.push('/');
     }
-  }, [auth.user, router]);
+  }, [user, isLoading, router]);
 
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setIsSigningIn(true);
     try {
-      await auth.login(email, password);
-      router.push('/');
+      await login(email, password);
+      // The useEffect hook will handle the redirect
     } catch (err: any) {
       setError(err.message);
+      setIsSigningIn(false);
     }
   };
-
-  if (auth.isLoading) {
-    return <div className="flex items-center justify-center h-screen"><p>Loading...</p></div>
+  
+  // If still loading the user state or if the user is found, don't render the form yet.
+  // This prevents the flicker.
+  if (isLoading || user) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   return (
@@ -76,6 +86,7 @@ export default function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                disabled={isSigningIn}
               />
             </div>
             <div className="grid gap-2">
@@ -86,12 +97,13 @@ export default function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                disabled={isSigningIn}
               />
             </div>
           </CardContent>
           <CardFooter className="flex flex-col">
-            <Button className="w-full" type="submit">
-              Sign in
+            <Button className="w-full" type="submit" disabled={isSigningIn}>
+              {isSigningIn ? 'Signing In...' : 'Sign in'}
             </Button>
             <div className="mt-4 text-center text-sm">
               Don&apos;t have an account?{' '}
