@@ -66,19 +66,13 @@ export function PostCard({ post }: PostCardProps) {
   const [likes, setLikes] = useState(post.stats.likes);
   const [showCommentInput, setShowCommentInput] = useState(false);
   
-  const [allComments, setAllComments] = useState<CommentType[]>([]);
+  const [postComments, setPostComments] = useState<CommentType[]>([]);
   
   useEffect(() => {
     const storedComments = localStorage.getItem('user-comments');
-    if (storedComments) {
-      setAllComments(JSON.parse(storedComments));
-    } else {
-      setAllComments(placeholderComments);
-    }
-  }, []);
-
-  const postComments = allComments.filter(c => c.postId === post.id);
-  const [commentCount, setCommentCount] = useState(postComments.length);
+    const allComments: CommentType[] = storedComments ? JSON.parse(storedComments) : placeholderComments;
+    setPostComments(allComments.filter(c => c.postId === post.id));
+  }, [post.id]);
 
   const handleLike = () => {
     setIsLiked(!isLiked);
@@ -100,11 +94,15 @@ export function PostCard({ post }: PostCardProps) {
         content: content,
         timestamp: new Date().toISOString(),
     };
+    
+    // Add to current component state
+    setPostComments(prevComments => [newComment, ...prevComments]);
 
-    const updatedComments = [newComment, ...allComments];
-    setAllComments(updatedComments);
-    localStorage.setItem('user-comments', JSON.stringify(updatedComments));
-    setCommentCount(postComments.length + 1);
+    // Add to global local storage
+    const storedComments = localStorage.getItem('user-comments');
+    const allComments: CommentType[] = storedComments ? JSON.parse(storedComments) : placeholderComments;
+    const updatedAllComments = [newComment, ...allComments];
+    localStorage.setItem('user-comments', JSON.stringify(updatedAllComments));
 
     toast({ title: 'Comment posted!' });
     (e.target as HTMLFormElement).reset();
@@ -205,7 +203,7 @@ export function PostCard({ post }: PostCardProps) {
         </Button>
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowCommentInput(!showCommentInput)}>
           <MessageCircle className="mr-2 h-5 w-5" />
-          {commentCount}
+          {postComments.length}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
