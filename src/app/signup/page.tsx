@@ -19,11 +19,14 @@ import { doc } from 'firebase/firestore';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ShieldX } from 'lucide-react';
 
 export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [username, setUsername] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const auth = useAuth();
   const firestore = useFirestore();
   const router = useRouter();
@@ -46,7 +49,15 @@ export default function SignupPage() {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    initiateEmailSignUp(auth, email, password);
+    setError(null);
+    initiateEmailSignUp(auth, email, password, (err) => {
+      if (err.code === 'auth/email-already-in-use') {
+        setError('This email is already in use. Please try another one or log in.');
+      } else {
+        setError('An unexpected error occurred during sign-up. Please try again.');
+        console.error(err);
+      }
+    });
   };
   
   if (isUserLoading || user) {
@@ -64,6 +75,13 @@ export default function SignupPage() {
         </CardHeader>
         <form onSubmit={handleSignUp}>
           <CardContent className="grid gap-4">
+            {error && (
+              <Alert variant="destructive">
+                <ShieldX className="h-4 w-4" />
+                <AlertTitle>Sign-up Failed</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
             <div className="grid gap-2">
               <Label htmlFor="username">Username</Label>
               <Input
