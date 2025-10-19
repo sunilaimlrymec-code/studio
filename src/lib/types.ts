@@ -1,3 +1,5 @@
+import { Timestamp } from "firebase/firestore";
+
 export type User = {
   id: string;
   name?: string;
@@ -11,7 +13,7 @@ export type Post = {
   authorId: string;
   content: string;
   image?: string;
-  timestamp: string;
+  timestamp: Timestamp | string;
   stats: {
     likes: number;
     comments: number;
@@ -42,6 +44,7 @@ export type Conversation = {
 export type Notification = {
   id: string;
   type: 'follow' | 'like' | 'comment';
+  recipientId: string;
   authorId: string;
   postId?: string;
   timestamp: string;

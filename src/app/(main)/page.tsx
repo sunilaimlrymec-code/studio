@@ -1,33 +1,38 @@
 
 'use client';
 
-import { useState } from 'react';
 import { CreatePost } from '@/components/create-post';
 import { PostCard } from '@/components/post-card';
-import { posts as initialPosts } from '@/lib/placeholder-data';
 import type { Post } from '@/lib/types';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection, serverTimestamp, query, orderBy } from 'firebase/firestore';
 
 export default function HomePage() {
-  const [posts, setPosts] = useState<Post[]>(initialPosts);
   const { user } = useUser();
+  const firestore = useFirestore();
+
+  const postsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'posts'), orderBy('timestamp', 'desc'));
+  }, [firestore]);
+
+  const { data: posts } = useCollection<Post>(postsQuery);
 
   const handleCreatePost = (content: string, image?: string) => {
-    if (!user) return;
-
-    const newPost: Post = {
-      id: `p${posts.length + 1}`,
+    if (!user || !firestore) return;
+    const postsCollection = collection(firestore, 'posts');
+    addDocumentNonBlocking(postsCollection, {
       authorId: user.uid,
       content,
       image,
-      timestamp: new Date().toISOString(),
+      timestamp: serverTimestamp(),
       stats: {
         likes: 0,
         comments: 0,
       },
       comments: [],
-    };
-    setPosts([newPost, ...posts]);
+    });
   };
 
   return (
@@ -40,7 +45,7 @@ export default function HomePage() {
       <CreatePost onCreatePost={handleCreatePost} />
       <div className="mt-8 flow-root">
         <div className="-my-6 divide-y divide-border">
-          {posts.map((post) => (
+          {posts && posts.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}
         </div>

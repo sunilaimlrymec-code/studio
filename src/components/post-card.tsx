@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, Timestamp } from 'firebase/firestore';
 
 type PostCardProps = {
   post: PostType;
@@ -26,6 +26,20 @@ export function PostCard({ post }: PostCardProps) {
   const authorRef = useMemoFirebase(() => doc(firestore, 'users', post.authorId), [firestore, post.authorId]);
   const { data: author } = useDoc<UserType>(authorRef);
 
+  const getPostTimestamp = () => {
+    if (!post.timestamp) return 'Just now';
+    
+    let date: Date;
+    if (post.timestamp instanceof Timestamp) {
+      date = post.timestamp.toDate();
+    } else if (typeof post.timestamp === 'string') {
+      date = new Date(post.timestamp);
+    } else {
+        return "a while ago";
+    }
+
+    return formatDistanceToNow(date, { addSuffix: true });
+  }
 
   if (!author) {
     return null;
@@ -47,10 +61,8 @@ export function PostCard({ post }: PostCardProps) {
             </Link>
             <div className="text-sm text-muted-foreground">
               <span>@{author.username}</span> ·{' '}
-              <time dateTime={post.timestamp}>
-                {formatDistanceToNow(new Date(post.timestamp), {
-                  addSuffix: true,
-                })}
+              <time dateTime={post.timestamp ? (post.timestamp instanceof Timestamp ? post.timestamp.toDate().toISOString() : new Date(post.timestamp).toISOString()) : new Date().toISOString()}>
+                {getPostTimestamp()}
               </time>
             </div>
           </div>

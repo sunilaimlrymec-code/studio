@@ -2,14 +2,13 @@
 
 import { Bell, Heart, MessageCircle, UserPlus } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
-import { notifications } from '@/lib/placeholder-data';
 import { UserAvatar } from '@/components/user-avatar';
 import { formatDistanceToNow } from 'date-fns';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import type { Notification, User } from '@/lib/types';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useDoc, useFirestore, useMemoFirebase, useCollection, useUser } from '@/firebase';
+import { collection, doc, query, where } from 'firebase/firestore';
 
 function NotificationIcon({ type }: { type: Notification['type'] }) {
   switch (type) {
@@ -42,7 +41,7 @@ function NotificationText({ notification }: { notification: Notification }) {
       return (
         <p>
           {userLink} liked your{' '}
-          <Link href="#" className="font-semibold hover:underline">
+          <Link href={`/post/${notification.postId}`} className="font-semibold hover:underline">
             post
           </Link>
           .
@@ -52,7 +51,7 @@ function NotificationText({ notification }: { notification: Notification }) {
       return (
         <p>
           {userLink} commented on your{' '}
-          <Link href="#" className="font-semibold hover:underline">
+          <Link href={`/post/${notification.postId}`} className="font-semibold hover:underline">
             post
           </Link>
           .
@@ -66,6 +65,20 @@ function NotificationText({ notification }: { notification: Notification }) {
 }
 
 export default function NotificationsPage() {
+  const { user: currentUser } = useUser();
+  const firestore = useFirestore();
+
+  const notificationsQuery = useMemoFirebase(() => {
+    if (!firestore || !currentUser) return null;
+    return query(collection(firestore, 'notifications'), where('recipientId', '==', currentUser.uid));
+  }, [firestore, currentUser]);
+
+  const { data: notifications } = useCollection<Notification>(notificationsQuery);
+
+  if (!notifications) {
+    return <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6 lg:px-8">Loading notifications...</div>;
+  }
+
   return (
     <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
       <header className="mb-8">

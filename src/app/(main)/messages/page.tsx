@@ -12,41 +12,57 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { UserAvatar } from '@/components/user-avatar';
-import { conversations, users } from '@/lib/placeholder-data';
 import type { Conversation, Message, User } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { collection, doc, query, where } from 'firebase/firestore';
 
-const getUserById = (id: string, firestore: any) => {
-  const userRef = useMemoFirebase(() => doc(firestore, 'users', id), [firestore, id]);
+const UserDisplay = ({ userId }: { userId: string }) => {
+  const firestore = useFirestore();
+  const userRef = useMemoFirebase(
+    () => (firestore ? doc(firestore, 'users', userId) : null),
+    [firestore, userId]
+  );
   const { data: user } = useDoc<User>(userRef);
-  return user;
+
+  if (!user) {
+    return <p className="font-semibold">User</p>;
+  }
+
+  return <p className="font-semibold">{user.username}</p>;
 }
 
 
 export default function MessagesPage() {
-  const [selectedConversation, setSelectedConversation] =
-    useState<Conversation | null>(conversations[0]);
   const { user: currentUser } = useUser();
   const firestore = useFirestore();
 
-  const getParticipant = (convo: Conversation) => {
+  const conversationsQuery = useMemoFirebase(() => {
+    if (!firestore || !currentUser) return null;
+    return query(collection(firestore, 'conversations'), where('participantIds', 'array-contains', currentUser.uid));
+  }, [firestore, currentUser]);
+
+  const { data: conversations } = useCollection<Conversation>(conversationsQuery);
+  
+  const [selectedConversation, setSelectedConversation] =
+    useState<Conversation | null>(null);
+
+  const getParticipantId = (convo: Conversation) => {
     if (!currentUser) return null;
-    const participantId = convo.participantIds.find(
+    return convo.participantIds.find(
       (id) => id !== currentUser.uid
     );
-    if (!participantId) return null;
-    return getUserById(participantId, firestore);
   };
   
   const getSender = (senderId: string) => {
-    return getUserById(senderId, firestore);
+    const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', senderId) : null, [firestore, senderId]);
+    const { data: user } = useDoc<User>(userRef);
+    return user;
   };
 
-  if (!currentUser) {
+  if (!currentUser || !conversations) {
     return <div>Loading...</div>
   }
 
@@ -67,7 +83,7 @@ export default function MessagesPage() {
             <ScrollArea className="h-full">
               <div className="flex flex-col">
                 {conversations.map((convo) => {
-                  const participantId = convo.participantIds.find(id => id !== currentUser.uid);
+                  const participantId = getParticipantId(convo);
                   if(!participantId) return null;
                   const lastMessage = convo.messages[convo.messages.length - 1];
 
@@ -82,8 +98,7 @@ export default function MessagesPage() {
                     >
                       <UserAvatar userId={participantId} />
                       <div className="flex-1 truncate">
-                        {/*This needs to be implemented with real data*/}
-                        <p className="font-semibold">User</p>
+                        <UserDisplay userId={participantId} />
                         <p className="text-sm text-muted-foreground truncate">
                           {lastMessage?.content}
                         </p>
@@ -100,10 +115,10 @@ export default function MessagesPage() {
           {selectedConversation ? (
             <>
               <CardHeader className="flex flex-row items-center gap-4 border-b">
-                <UserAvatar userId={getParticipant(selectedConversation)!.id} />
+                <UserAvatar userId={getParticipantId(selectedConversation)!} />
                 <div>
                   <CardTitle>
-                    {getParticipant(selectedConversation)!.username}
+                    <UserDisplay userId={getParticipantId(selectedConversation)!} />
                   </CardTitle>
                   <p className="text-sm text-muted-foreground">Online</p>
                 </div>

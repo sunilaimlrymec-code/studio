@@ -5,17 +5,21 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { UserAvatar } from '@/components/user-avatar';
 import { Mail, UserPlus } from 'lucide-react';
-import { notFound } from 'next/navigation';
-import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import type { User } from '@/lib/types';
-import { posts } from '@/lib/placeholder-data';
+import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, collection, query, where } from 'firebase/firestore';
+import type { User, Post } from '@/lib/types';
 
 
 export default function ProfilePage({ params }: { params: { id: string } }) {
   const firestore = useFirestore();
   const userRef = useMemoFirebase(() => doc(firestore, 'users', params.id), [firestore, params.id]);
   const { data: user } = useDoc<User>(userRef);
+
+  const postsQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'posts'), where('authorId', '==', params.id));
+  }, [firestore, params.id]);
+  const { data: userPosts } = useCollection<Post>(postsQuery);
 
   if (!user) {
     return (
@@ -24,8 +28,6 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
       </div>
     );
   }
-
-  const userPosts = posts.filter(p => p.authorId === user.id);
 
   return (
     <div className="container mx-auto max-w-4xl py-8">
@@ -71,7 +73,7 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
       <div className="mt-8">
         <h2 className="text-2xl font-headline font-bold mb-4">Posts</h2>
         <div className="space-y-6">
-          {userPosts.map((post) => (
+          {userPosts && userPosts.map((post) => (
             <PostCard key={post.id} post={post} />
           ))}
         </div>
