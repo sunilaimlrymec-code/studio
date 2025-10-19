@@ -15,6 +15,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { getUserById } from '@/lib/placeholder-data';
+import { useState } from 'react';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
 type PostCardProps = {
   post: PostType;
@@ -22,6 +26,25 @@ type PostCardProps = {
 
 export function PostCard({ post }: PostCardProps) {
   const author = getUserById(post.authorId);
+  const { toast } = useToast();
+  
+  const [isLiked, setIsLiked] = useState(false);
+  const [likes, setLikes] = useState(post.stats.likes);
+  const [showCommentInput, setShowCommentInput] = useState(false);
+
+  const handleLike = () => {
+    setIsLiked(!isLiked);
+    setLikes(likes + (isLiked ? -1 : 1));
+  };
+  
+  const handleShare = () => {
+    const postUrl = `${window.location.origin}/post/${post.id}`;
+    navigator.clipboard.writeText(postUrl);
+    toast({
+      title: 'Link Copied!',
+      description: 'The post link has been copied to your clipboard.',
+    });
+  };
 
   const getPostTimestamp = () => {
     if (!post.timestamp) return 'Just now';
@@ -84,19 +107,33 @@ export function PostCard({ post }: PostCardProps) {
         )}
       </CardContent>
       <CardFooter className="p-0 mt-4 flex justify-between">
-        <Button variant="ghost" size="sm" className="text-muted-foreground">
-          <Heart className="mr-2" />
-          {post.stats.likes}
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleLike}>
+          <Heart className={cn("mr-2", isLiked && 'fill-red-500 text-red-500')} />
+          {likes}
         </Button>
-        <Button variant="ghost" size="sm" className="text-muted-foreground">
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => setShowCommentInput(!showCommentInput)}>
           <MessageCircle className="mr-2" />
           {post.stats.comments}
         </Button>
-        <Button variant="ghost" size="sm" className="text-muted-foreground">
+        <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={handleShare}>
           <Share2 className="mr-2" />
           Share
         </Button>
       </CardFooter>
+      {showCommentInput && (
+        <div className="mt-4 px-0">
+           <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              // In a real app, you would handle the comment submission here
+              toast({ title: 'Comment posted!' });
+              (e.target as HTMLFormElement).reset();
+            }}
+          >
+          <Input placeholder="Write a comment..." />
+          </form>
+        </div>
+      )}
     </Card>
   );
 }
