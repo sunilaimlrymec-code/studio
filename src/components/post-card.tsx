@@ -65,13 +65,20 @@ export function PostCard({ post }: PostCardProps) {
   const [isLiked, setIsLiked] = useState(false);
   const [likes, setLikes] = useState(post.stats.likes);
   const [showCommentInput, setShowCommentInput] = useState(false);
-  const [comments, setComments] = useState<CommentType[]>([]);
-  const [commentCount, setCommentCount] = useState(post.stats.comments);
-
+  
+  const [allComments, setAllComments] = useState<CommentType[]>([]);
+  
   useEffect(() => {
-    setComments(placeholderComments.filter(c => c.postId === post.id));
-  }, [post.id]);
+    const storedComments = localStorage.getItem('user-comments');
+    if (storedComments) {
+      setAllComments(JSON.parse(storedComments));
+    } else {
+      setAllComments(placeholderComments);
+    }
+  }, []);
 
+  const postComments = allComments.filter(c => c.postId === post.id);
+  const [commentCount, setCommentCount] = useState(postComments.length);
 
   const handleLike = () => {
     setIsLiked(!isLiked);
@@ -94,8 +101,11 @@ export function PostCard({ post }: PostCardProps) {
         timestamp: new Date().toISOString(),
     };
 
-    setComments([newComment, ...comments]);
-    setCommentCount(commentCount + 1);
+    const updatedComments = [newComment, ...allComments];
+    setAllComments(updatedComments);
+    localStorage.setItem('user-comments', JSON.stringify(updatedComments));
+    setCommentCount(postComments.length + 1);
+
     toast({ title: 'Comment posted!' });
     (e.target as HTMLFormElement).reset();
   };
@@ -235,7 +245,7 @@ export function PostCard({ post }: PostCardProps) {
         </div>
       )}
       
-      <CommentSection comments={comments} />
+      <CommentSection comments={postComments} />
     </Card>
   );
 }
