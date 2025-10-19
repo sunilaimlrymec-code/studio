@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import type { Notification, User } from '@/lib/types';
 import { useDoc, useFirestore, useMemoFirebase, useCollection, useUser } from '@/firebase';
-import { collection, doc, query, where } from 'firebase/firestore';
+import { collection, doc, query, where, Timestamp } from 'firebase/firestore';
 
 function NotificationIcon({ type }: { type: Notification['type'] }) {
   switch (type) {
@@ -25,7 +25,7 @@ function NotificationIcon({ type }: { type: Notification['type'] }) {
 
 function NotificationText({ notification }: { notification: Notification }) {
   const firestore = useFirestore();
-  const userRef = useMemoFirebase(() => doc(firestore, 'users', notification.authorId), [firestore, notification.authorId]);
+  const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', notification.authorId) : null, [firestore, notification.authorId]);
   const { data: user } = useDoc<User>(userRef);
   
   if (!user) return null;
@@ -75,6 +75,19 @@ export default function NotificationsPage() {
 
   const { data: notifications } = useCollection<Notification>(notificationsQuery);
 
+  const getNotificationTimestamp = (timestamp: string | Timestamp) => {
+    if (!timestamp) return 'Just now';
+    let date: Date;
+    if (timestamp instanceof Timestamp) {
+      date = timestamp.toDate();
+    } else if (typeof timestamp === 'string') {
+      date = new Date(timestamp);
+    } else {
+        return "a while ago";
+    }
+    return formatDistanceToNow(date, { addSuffix: true });
+  }
+
   if (!notifications) {
     return <div className="max-w-2xl mx-auto py-8 px-4 sm:px-6 lg:px-8">Loading notifications...</div>;
   }
@@ -103,9 +116,7 @@ export default function NotificationsPage() {
                   <div className="flex-1">
                     <NotificationText notification={notification} />
                     <p className="text-sm text-muted-foreground mt-1">
-                      {formatDistanceToNow(new Date(notification.timestamp), {
-                        addSuffix: true,
-                      })}
+                      {getNotificationTimestamp(notification.timestamp)}
                     </p>
                   </div>
                   <div className="mt-1">

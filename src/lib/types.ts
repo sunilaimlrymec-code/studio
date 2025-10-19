@@ -18,27 +18,25 @@ export type Post = {
     likes: number;
     comments: number;
   };
-  comments: Comment[];
 };
 
 export type Comment = {
   id: string;
   authorId: string;
   content: string;
-  timestamp: string;
+  timestamp: Timestamp | string;
 };
 
 export type Message = {
   id: string;
   senderId: string;
   content: string;
-  timestamp: string;
+  timestamp: Timestamp | string;
 };
 
 export type Conversation = {
   id: string;
   participantIds: string[];
-  messages: Message[];
 };
 
 export type Notification = {
@@ -47,6 +45,6 @@ export type Notification = {
   recipientId: string;
   authorId: string;
   postId?: string;
-  timestamp: string;
+  timestamp: Timestamp | string;
   read: boolean;
 };

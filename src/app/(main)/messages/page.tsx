@@ -17,7 +17,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Send } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, doc, query, where } from 'firebase/firestore';
+import { collection, doc, query, where, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const UserDisplay = ({ userId }: { userId: string }) => {
   const firestore = useFirestore();
@@ -48,6 +48,8 @@ export default function MessagesPage() {
   
   const [selectedConversation, setSelectedConversation] =
     useState<Conversation | null>(null);
+  
+  const [newMessage, setNewMessage] = useState('');
 
   const getParticipantId = (convo: Conversation) => {
     if (!currentUser) return null;
@@ -55,12 +57,27 @@ export default function MessagesPage() {
       (id) => id !== currentUser.uid
     );
   };
-  
-  const getSender = (senderId: string) => {
-    const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', senderId) : null, [firestore, senderId]);
-    const { data: user } = useDoc<User>(userRef);
-    return user;
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firestore || !currentUser || !selectedConversation || !newMessage.trim()) return;
+
+    const messagesCollection = collection(firestore, 'conversations', selectedConversation.id, 'messages');
+    await addDoc(messagesCollection, {
+        senderId: currentUser.uid,
+        content: newMessage,
+        timestamp: serverTimestamp(),
+    });
+
+    setNewMessage('');
   };
+  
+  const conversationMessagesQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedConversation) return null;
+    return query(collection(firestore, 'conversations', selectedConversation.id, 'messages'), where('timestamp', '!=', null));
+  }, [firestore, selectedConversation]);
+
+  const { data: messages } = useCollection<Message>(conversationMessagesQuery);
 
   if (!currentUser || !conversations) {
     return <div>Loading...</div>
@@ -85,7 +102,6 @@ export default function MessagesPage() {
                 {conversations.map((convo) => {
                   const participantId = getParticipantId(convo);
                   if(!participantId) return null;
-                  const lastMessage = convo.messages[convo.messages.length - 1];
 
                   return (
                     <button
@@ -100,7 +116,7 @@ export default function MessagesPage() {
                       <div className="flex-1 truncate">
                         <UserDisplay userId={participantId} />
                         <p className="text-sm text-muted-foreground truncate">
-                          {lastMessage?.content}
+                          ...
                         </p>
                       </div>
                     </button>
@@ -126,10 +142,8 @@ export default function MessagesPage() {
               <CardContent className="flex-1 p-0">
                 <ScrollArea className="h-full p-6">
                   <div className="space-y-6">
-                    {selectedConversation.messages.map((message: Message) => {
-                      const sender = getSender(message.senderId);
+                    {messages && messages.map((message: Message) => {
                       const isCurrentUser = message.senderId === currentUser.uid;
-                      if (!sender) return null;
                       return (
                         <div
                           key={message.id}
@@ -138,7 +152,7 @@ export default function MessagesPage() {
                             isCurrentUser && 'flex-row-reverse'
                           )}
                         >
-                          <UserAvatar userId={sender.id} />
+                          <UserAvatar userId={message.senderId} />
                           <div
                             className={cn(
                               'max-w-xs lg:max-w-md p-3 rounded-lg',
@@ -148,11 +162,11 @@ export default function MessagesPage() {
                             )}
                           >
                             <p className="text-sm">{message.content}</p>
-                            <p className="text-xs text-right mt-1 opacity-70">
+                            {message.timestamp && <p className="text-xs text-right mt-1 opacity-70">
                               {formatDistanceToNow(new Date(message.timestamp), {
                                 addSuffix: true,
                               })}
-                            </p>
+                            </p>}
                           </div>
                         </div>
                       );
@@ -161,8 +175,13 @@ export default function MessagesPage() {
                 </ScrollArea>
               </CardContent>
               <div className="p-4 border-t">
-                <form className="flex items-center gap-2">
-                  <Input placeholder="Type a message..." className="flex-1" />
+                <form onSubmit={handleSendMessage} className="flex items-center gap-2">
+                  <Input 
+                    placeholder="Type a message..." 
+                    className="flex-1"
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                  />
                   <Button type="submit" size="icon">
                     <Send className="h-4 w-4" />
                   </Button>

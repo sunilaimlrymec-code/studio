@@ -6,18 +6,18 @@ import { Card, CardContent } from '@/components/ui/card';
 import { UserAvatar } from '@/components/user-avatar';
 import { Mail, UserPlus } from 'lucide-react';
 import { useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { doc, collection, query, where } from 'firebase/firestore';
+import { doc, collection, query, where, orderBy } from 'firebase/firestore';
 import type { User, Post } from '@/lib/types';
 
 
 export default function ProfilePage({ params }: { params: { id: string } }) {
   const firestore = useFirestore();
-  const userRef = useMemoFirebase(() => doc(firestore, 'users', params.id), [firestore, params.id]);
+  const userRef = useMemoFirebase(() => firestore ? doc(firestore, 'users', params.id) : null, [firestore, params.id]);
   const { data: user } = useDoc<User>(userRef);
 
   const postsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    return query(collection(firestore, 'posts'), where('authorId', '==', params.id));
+    return query(collection(firestore, 'posts'), where('authorId', '==', params.id), orderBy('timestamp', 'desc'));
   }, [firestore, params.id]);
   const { data: userPosts } = useCollection<Post>(postsQuery);
 
@@ -53,20 +53,6 @@ export default function ProfilePage({ params }: { params: { id: string } }) {
             <p className="text-sm text-muted-foreground">@{user.username}</p>
           </div>
           <p className="mt-4 text-foreground">{user.bio}</p>
-          {/* 
-            TODO: Replace with real data from firestore
-          */}
-          {/* <div className="mt-6 flex gap-6 text-sm text-muted-foreground">
-            <div>
-              <span className="font-bold text-foreground">{user.stats.posts}</span> Posts
-            </div>
-            <div>
-              <span className="font-bold text-foreground">{user.stats.followers}</span> Followers
-            </div>
-            <div>
-              <span className="font-bold text-foreground">{user.stats.following}</span> Following
-            </div>
-          </div> */}
         </CardContent>
       </Card>
 
