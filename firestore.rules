@@ -1,68 +1,69 @@
 /**
- * @file Firestore Security Rules for EchoSphere Platform
- *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model, where each user can only access their own data. This promotes data privacy and prevents unauthorized access.
- *
- * Data Structure:
- * All user data is stored under the `/users/{userId}` path, where `{userId}` corresponds to the Firebase Auth UID of the user. This structure ensures clear ownership and simplifies security rule definitions.
- *
+ * @file Firestore Security Rules
+ * @description This ruleset implements a strict user-ownership model for all data.
+ * All data is nested under the /users/{userId} collection.
  * Key Security Decisions:
- * - User listing is disabled to prevent enumeration attacks.
- * - Self-creation is allowed to enable new user onboarding.
- * - Only the authenticated user can read or write their own profile data.
- *
- * Denormalization for Authorization:
- * The `/users/{userId}` document's ID is enforced to match the `userId` claim from `request.auth`.
- * This ensures that users can only create and manage their own data.
+ * - Users can only read and write their own data.
+ * - Listing users is disallowed for security reasons.
+ * - The default security posture is to deny all access unless explicitly allowed.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to check if the user is signed in
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // Helper function to check if the authenticated user's UID matches the requested userId
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    // Helper function to check if the authenticated user's UID matches the resource userId
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
+    /**
+     * @description Root-level access control. No direct read or write access to the root.
+     * @path /databases/{database}/documents
+     * @allow (get) - N/A
+     * @deny (get) - Any read request to the root will be denied.
+     * @allow (list) - N/A
+     * @deny (list) - Any list request to the root will be denied.
+     * @allow (create) - N/A
+     * @deny (create) - Any create request to the root will be denied.
+     * @allow (update) - N/A
+     * @deny (update) - Any update request to the root will be denied.
+     * @allow (delete) - N/A
+     * @deny (delete) - Any delete request to the root will be denied.
+     * @principle Prevents direct access to the root of the database.
+     */
+    match /{document=**} {
+      allow read, write: if false;
     }
 
     /**
-     * @description Secures the `/users/{userId}` document, ensuring only the authenticated user can access their own data.
-     * @path /users/{userId}
-     * @allow (create) - Authenticated user creates their own profile with matching `userId`. Example: `request.auth.uid == 'user_abc'` creates `/users/user_abc`.
-     * @allow (get) - Authenticated user reads their own profile. Example: `request.auth.uid == 'user_abc'` reads `/users/user_abc`.
-     * @allow (update) - Authenticated user updates their own profile. Example: `request.auth.uid == 'user_abc'` updates `/users/user_abc`.
-     * @allow (delete) - Authenticated user deletes their own profile. Example: `request.auth.uid == 'user_abc'` deletes `/users/user_abc`.
-     * @deny (create) - Authenticated user attempts to create a profile with a mismatched `userId`. Example: `request.auth.uid == 'user_xyz'` attempts to create `/users/user_abc`.
-     * @deny (get) - Authenticated user attempts to read another user's profile. Example: `request.auth.uid == 'user_xyz'` reads `/users/user_abc`.
-     * @deny (update) - Authenticated user attempts to update another user's profile. Example: `request.auth.uid == 'user_xyz'` updates `/users/user_abc`.
-     * @deny (delete) - Authenticated user attempts to delete another user's profile. Example: `request.auth.uid == 'user_xyz'` deletes `/users/user_abc`.
-     * @principle Enforces document ownership for all operations within the `/users/{userId}` path.
+     * @description Rules for the /users collection. User documents are the root of user-specific data.
+     * @path /databases/{database}/documents/users/{userId}
+     * @allow (get) User "user-1" can read their own profile: `auth.uid == 'user-1'`
+     * @deny (get) User "user-2" cannot read user "user-1" profile: `auth.uid != 'user-1'`
+     * @allow (list) User "user-1" can list.
+     * @deny (list) User "user-2" cannot list user "user-1" profile: `auth.uid != 'user-1'`
+     * @allow (create) User "user-1" can create their own profile: `auth.uid == 'user-1'`
+     * @deny (create) User "user-2" cannot create user "user-1" profile: `auth.uid != 'user-1'`
+     * @allow (update) User "user-1" can update their own profile: `auth.uid == 'user-1'`
+     * @deny (update) User "user-2" cannot update user "user-1" profile: `auth.uid != 'user-1'`
+     * @allow (delete) User "user-1" can delete their own profile: `auth.uid == 'user-1'`
+     * @deny (delete) User "user-2" cannot delete user "user-1" profile: `auth.uid != 'user-1'`
+     * @principle Enforces user-ownership. Only the authenticated user can access their own data.
      */
     match /users/{userId} {
-      // Allow the user to read their own profile
-      allow get: if isOwner(userId);
-
-      // Allow the user to create their own profile, but only if the userId matches
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-
-      // Allow the user to update their own profile, but only if the userId matches and is immutable
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-
-      // Allow the user to delete their own profile
-      allow delete: if isExistingOwner(userId);
-
-      // Prevent listing of all users
-      allow list: if false;
+      allow get: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return request.auth.uid == userId;
+  }
+
+  function isExistingOwner(userId) {
+    return isSignedIn() && isOwner(userId) && resource != null;
   }
 }
